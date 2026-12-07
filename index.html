@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -135,6 +135,18 @@ main{max-width:1280px;margin:0 auto;padding:18px max(3vw,14px) 60px}
 .phs img{width:100%;height:130px;object-fit:cover;display:block;cursor:zoom-in}
 .phs figcaption{font-size:12px;padding:6px 8px;color:var(--mut)}
 .parts input{padding:6px 8px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.chips .chip{display:inline-flex;align-items:center;gap:4px;background:light-dark(#f3ece3,#2e2420);border:1px solid var(--line);border-radius:12px;padding:2px 4px 2px 9px;font-size:13px}.chips .chip button{border:0;background:none;cursor:pointer;color:var(--bad);font-size:15px;line-height:1;padding:0 4px}
+.k4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:12px 0 16px}@media(max-width:900px){.k4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ch2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}@media(max-width:900px){.ch2{grid-template-columns:1fr}}
+.kc{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--m);border-radius:10px;padding:12px 14px}
+.kc .l{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);font-weight:700}
+.kc .v{font-size:26px;font-weight:800;color:var(--m2);margin:6px 0 2px;line-height:1.15}.kc .v.t{font-size:18px}
+.kc .s{font-size:12px;color:var(--mut)}
+.kc.g{border-left-color:#1f7a4d}.kc.g .v{color:var(--ok)}.kc.b{border-left-color:#1f4f8a}.kc.b .v{color:light-dark(#1f4f8a,#8fb8ff)}.kc.o{border-left-color:#b35c00}.kc.o .v{color:light-dark(#b35c00,#ffb36b)}
+.chart svg{width:100%;height:auto;display:block}.chart text{font-size:10px;fill:var(--mut)}
+table.rt th{background:var(--m);color:#fff;text-transform:uppercase;font-size:12px;letter-spacing:.03em}
+table.rt td.hi{color:var(--bad);font-weight:700}table.rt td.av{color:light-dark(#3b3fa8,#9fa3ff);font-weight:700}
+.secth{margin:22px 0 4px;font-size:15px;color:var(--m2)}
 .pur{display:inline-block;font-size:12px;border-radius:6px;padding:2px 6px;margin-top:2px}.pur.wait{background:light-dark(#fdeee8,#3a1d14);color:light-dark(#9a2f0c,#ffb199)}.pur.ok{background:light-dark(#e9f6ef,#16301f);color:light-dark(#1f6b45,#8fe0b2)}
 .linked{margin:10px 0;padding:10px 12px}.linked .lk{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 10px;text-decoration:none;color:var(--ink);font-size:13px}.linked .lk.on{border-color:var(--m2);box-shadow:0 0 0 1px var(--m2)}
 .addl{display:inline-block;font-size:11px;font-weight:700;color:#6b3fa0;border:1px solid #6b3fa0;border-radius:8px;padding:0 6px;margin-left:4px}
@@ -295,6 +307,7 @@ async function seedData(withSamples){
 /* ===================== SESSION ===================== */
 let me = null, view = "dash", openId = null, dtab = "rrf", flt = {status:"",bu:"",q:""};
 let partsDraft = null;
+let persDraft = null; /* {jobId,rows}: personnel hours typed but not yet saved */
 let addlMode = null, addlDraft = null; /* Manager: additional parts being requested during repair */ /* {jobId,status,rows}: parts typed but not yet sent; survives live refreshes */
 const myJobs = ()=>S.jobs.filter(j=>!me||me.role!=="REQ"||j.bu===me.bu);
 const isMine = j=>me && ST[j.status]?.o===me.role && (me.role!=="REQ"||j.bu===me.bu);
@@ -332,6 +345,7 @@ function captureForm(){
 }
 function restoreForm(st){
   if(!st||st.key!==view+"|"+openId+"|"+dtab)return;
+  setTimeout(drawChips,0);
   const v=$("#view");
   Object.entries(st.vals).forEach(([id,val])=>{const el=document.getElementById(id);if(el&&v.contains(el)&&el.value!==val)el.value=val});
   Object.entries(st.radios).forEach(([n,val])=>{v.querySelectorAll(`input[type="radio"][name="${n}"]`).forEach(r=>{r.checked=r.value===val})});
@@ -423,7 +437,8 @@ function vList(){
 document.addEventListener("change",e=>{
   if(e.target.id==="fS"){flt.status=e.target.value;render()}
   if(e.target.id==="fB"){flt.bu=e.target.value;render()}
-  if(e.target.id==="rType"||e.target.id==="rDate"||e.target.id==="rBU")runReport();
+  if(e.target.id==="rType"){const t=document.getElementById("rTo");if(t)t.style.display=e.target.value==="custom"?"":"none";if(e.target.value==="custom"){const d=document.getElementById("rDate");const x=new Date();x.setMonth(x.getMonth()-3);if(d)d.value=toDateInput(x.getTime())}}
+  if(e.target.id==="rType"||e.target.id==="rDate"||e.target.id==="rBU"||e.target.id==="rTo")runReport();
 });
 document.addEventListener("input",e=>{if(e.target.closest&&e.target.closest("#ptNew")&&openId)addlDraft={jobId:openId,rows:readNew()}});
 document.addEventListener("change",e=>{if(e.target.type==="checkbox"&&e.target.closest&&e.target.closest("#ptBody")){const j=S.jobs.find(x=>x.id===openId);if(j)partsDraft={jobId:j.id,status:j.status,rows:readParts(j)}}});
@@ -461,8 +476,60 @@ function rrfForm(j,edit){
     <div><div class="ln">${esc(j.joPreparedBy||"")}</div>Accepted By: (Maintenance Facility)</div>
    </div></div>`;
 }
+const splitNames=v=>[...new Set(String(v||"").split(/\s*(?:\/|,|;|&|\band\b)\s*/i).map(x=>x.trim()).filter(Boolean))];
+function inspPicker(v){
+  const names=splitNames(v);
+  return `<input type="hidden" id="jInsp" value="${esc(names.join(" / "))}"><div class="chips" id="inspChips">${chipsHTML(names)}</div>
+  <div class="row" style="gap:6px;margin-top:2px"><input id="jInspAdd" list="pl" placeholder="Add personnel (one at a time)" style="flex:1 1 160px;width:auto"><button type="button" class="btn" data-insadd="1">Add</button></div>
+  <datalist id="pl">${PERSONNEL.map(p=>`<option value="${esc(p)}">`).join("")}</datalist>`;
+}
+function chipsHTML(names){return names.length?names.map(n=>`<span class="chip">${esc(n)}<button type="button" data-insrm="${esc(n)}" aria-label="Remove ${esc(n)}">×</button></span>`).join(""):'<span class="sm mut">No personnel added yet</span>'}
+function drawChips(){const h=document.getElementById("jInsp"),c=document.getElementById("inspChips");if(h&&c)c.innerHTML=chipsHTML(splitNames(h.value))}
+function inspFlush(){const a=document.getElementById("jInspAdd"),h=document.getElementById("jInsp");if(!a||!h||!a.value.trim())return;const n=splitNames(h.value);splitNames(a.value).forEach(x=>{if(!n.some(y=>y.toLowerCase()===x.toLowerCase()))n.push(x)});h.value=n.join(" / ");a.value="";drawChips()}
+document.addEventListener("click",e=>{
+  if(e.target.closest("[data-insadd]")){e.preventDefault();inspFlush();document.getElementById("jInspAdd")?.focus();return}
+  const r=e.target.closest("[data-insrm]");if(r){e.preventDefault();const h=document.getElementById("jInsp");if(h){h.value=splitNames(h.value).filter(x=>x!==r.dataset.insrm).join(" / ");drawChips()}}
+});
+document.addEventListener("keydown",e=>{if(e.target.id==="jInspAdd"&&e.key==="Enter"){e.preventDefault();inspFlush()}});
+const rateOf=n=>Number((S.settings.rates||{})[n])||0;
+const peso=v=>"₱"+Number(v||0).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
+const hrsFmt=v=>Number(v||0).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
+function persRows(j){
+  if(persDraft&&persDraft.jobId===j.id)return persDraft.rows;
+  if(j.personnel&&j.personnel.length)return j.personnel.map(r=>({name:r.name,hours:r.hours}));
+  const n=splitNames(j.inspectedBy);return n.length?n.map(x=>({name:x,hours:""})):[{name:"",hours:""}];
+}
+function personnelCard(j){
+  const edit=me.role==="MGR"&&j.status==="IN_REPAIR";
+  if(!edit&&!(j.personnel&&j.personnel.length))return"";
+  const R=edit?persRows(j):j.personnel;
+  const rt=r=>edit?rateOf(r.name):Number(r.rate||0);
+  const tH=R.reduce((a,r)=>a+(Number(r.hours)||0),0),tC=R.reduce((a,r)=>a+(Number(r.hours)||0)*rt(r),0);
+  const miss=R.filter(r=>r.name&&!rt(r)).map(r=>r.name);
+  return `<div class="card" style="margin-top:12px"><h2 class="h2" style="margin-top:0">Personnel who performed the work</h2>
+  ${edit?`<p class="sm mut" style="margin-top:-6px">Enter the hours each person worked on this Job Order. Add or remove personnel as needed. Rates come from Settings → Mechanic rates.</p>`:""}
+  <div class="scroll"><table><thead><tr><th>#</th><th>Personnel</th><th class="num">Hours worked</th><th class="num">Rate / hr</th><th class="num">Labor cost</th>${edit?"<th></th>":""}</tr></thead><tbody id="${edit?"phBody":""}">
+  ${R.map((r,i)=>`<tr><td>${i+1}</td><td>${edit?`<input data-ph="name" list="pl2" value="${esc(r.name)}" placeholder="Name">`:esc(r.name)}</td>
+   <td class="num">${edit?`<input data-ph="hours" type="number" min="0" step="0.25" value="${esc(r.hours)}" style="width:100px">`:hrsFmt(r.hours)}</td>
+   <td class="num" data-rt="${i}">${rt(r)?peso(rt(r)):'<span class="sm" style="color:var(--bad)">no rate</span>'}</td><td class="num" data-cs="${i}">${peso((Number(r.hours)||0)*rt(r))}</td>
+   ${edit?`<td><button type="button" class="btn d" data-phrm="${i}" aria-label="Remove">×</button></td>`:""}</tr>`).join("")}
+  <tr style="font-weight:700"><td></td><td>Total</td><td class="num" id="phTH">${hrsFmt(tH)}</td><td></td><td class="num" id="phTC">${peso(tC)}</td>${edit?"<td></td>":""}</tr>
+  </tbody></table></div>
+  ${edit?`<datalist id="pl2">${PERSONNEL.map(p=>`<option value="${esc(p)}">`).join("")}</datalist><button type="button" class="btn" data-phadd="1" style="margin-top:8px">+ Add personnel</button>`:""}
+  ${miss.length?`<p class="sm" style="color:var(--bad)">No rate set for: ${esc(miss.join(", "))}. Their labor cost counts as ₱0 until a rate is added in Settings.</p>`:""}</div>`;
+}
+function readPers(){return[...document.querySelectorAll("#phBody tr")].filter(r=>r.querySelector("[data-ph]")).map(r=>({name:r.querySelector('[data-ph="name"]').value.trim(),hours:r.querySelector('[data-ph="hours"]').value}))}
+function persRecalc(){const rows=readPers();let tH=0,tC=0;rows.forEach((r,i)=>{const h=Number(r.hours)||0,rt=rateOf(r.name);tH+=h;tC+=h*rt;const a=document.querySelector(`[data-rt="${i}"]`),b=document.querySelector(`[data-cs="${i}"]`);if(a)a.innerHTML=rt?peso(rt):'<span class="sm" style="color:var(--bad)">no rate</span>';if(b)b.textContent=peso(h*rt)});const x=document.getElementById("phTH"),y=document.getElementById("phTC");if(x)x.textContent=hrsFmt(tH);if(y)y.textContent=peso(tC)}
+document.addEventListener("input",e=>{if(e.target.closest&&e.target.closest("#phBody")&&openId){persDraft={jobId:openId,rows:readPers()};persRecalc()}});
+document.addEventListener("click",e=>{
+  const ad=e.target.closest("[data-phadd]"),rm=e.target.closest("[data-phrm]");if(!ad&&!rm)return;e.preventDefault();
+  const rows=readPers();if(ad)rows.push({name:"",hours:""});else rows.splice(Number(rm.dataset.phrm),1);
+  persDraft={jobId:openId,rows:rows.length?rows:[{name:"",hours:""}]};const st=captureForm();render();restoreForm(st);
+  if(ad){const n=document.querySelectorAll('#phBody [data-ph="name"]');n[n.length-1]?.focus()}
+});
 function joForm(j,edit){
   const e=k=>edit&&edit.includes(k);
+  const persTxt=(j.personnel||[]).length?"\n\nPersonnel: "+j.personnel.map(r=>`${r.name} — ${hrsFmt(r.hours)} hrs`).join("; "):"";
   const partsTxt=(j.parts||[]).length?"\n\nParts: "+j.parts.map(p=>`${p.desc} — ${p.qty} ${p.unit}${p.issued?` (issued ${p.issued}${p.slip?", "+p.slip:""})`:""}`).join("; "):"";
   const ck=v=>`<span class="chk">${v?"✓":""}</span>`;
   return `<div class="paper">
@@ -471,8 +538,8 @@ function joForm(j,edit){
    <table class="jo"><tbody>
     <tr><td colspan="2" style="width:60%"><span class="lab">Equipment/Facility Name:</span>${esc(j.equipment)}</td><td><span class="lab">Job Order No.:</span><b style="color:#a3242f;font-size:16px">${esc(j.joNo||S.settings.joPrefix+" "+String(S.settings.nextJO).padStart(6,"0")+" (next)")}</b></td></tr>
     <tr><td colspan="2"><span class="lab">Equipment/Facility ID:</span>${F("jEqId",j.equipmentId,e("eqid"),"Unit ID / plate")}</td><td><span class="lab">Date:</span>${e("date")?F("jDate",toDateInput(j.joDate),1,"","date"):esc(fmtD(j.joDate))}</td></tr>
-    <tr><td colspan="2"><span class="lab">Driver's Operator's/User's Name</span>${esc(j.operator)}</td><td><span class="lab">Inspected and Conducted by:</span>${e("insp")?`<select id="jSec"><option value="">Section…</option>${SECTIONS.map(s=>`<option ${j.section===s?"selected":""}>${s}</option>`).join("")}</select><input id="jInsp" list="pl" value="${esc(j.inspectedBy)}" placeholder="Motorpool personnel"><datalist id="pl">${PERSONNEL.map(p=>`<option value="${esc(p)}">`).join("")}</datalist>`:`${esc(j.inspectedBy)}${j.section?`<div class="sm">(${esc(j.section)})</div>`:""}`}</td></tr>
-    <tr><td colspan="2" class="big" style="width:55%"><span class="lab">Initial Diagnosis</span>${T("jDiag",j.initialDiagnosis,e("diag"),"Diagnosis relayed by motorpool personnel")}</td><td class="big"><span class="lab">Details of Work Done:</span>${e("work")?T("jWork",j.detailsOfWork,1,"Work done as reported by motorpool personnel"):`<div class="pre">${esc((j.detailsOfWork||"")+partsTxt)}</div>`}</td></tr>
+    <tr><td colspan="2"><span class="lab">Driver's Operator's/User's Name</span>${esc(j.operator)}</td><td><span class="lab">Inspected and Conducted by:</span>${e("insp")?`<select id="jSec"><option value="">Section…</option>${SECTIONS.map(s=>`<option ${j.section===s?"selected":""}>${s}</option>`).join("")}</select>${inspPicker(j.inspectedBy)}`:`${esc(j.inspectedBy)}${j.section?`<div class="sm">(${esc(j.section)})</div>`:""}`}</td></tr>
+    <tr><td colspan="2" class="big" style="width:55%"><span class="lab">Initial Diagnosis</span>${T("jDiag",j.initialDiagnosis,e("diag"),"Diagnosis relayed by motorpool personnel")}</td><td class="big"><span class="lab">Details of Work Done:</span>${e("work")?T("jWork",j.detailsOfWork,1,"Work done as reported by motorpool personnel"):`<div class="pre">${esc((j.detailsOfWork||"")+persTxt+partsTxt)}</div>`}</td></tr>
     <tr><td colspan="2" style="text-align:center">${e("type")?`<label><input type="radio" name="jType" value="in-house" ${j.repairType!=="outsourced"?"checked":""} style="width:auto"> in house repair</label>`:`${ck(j.repairType==="in-house")}in house repair`}</td><td style="text-align:center">${e("type")?`<label><input type="radio" name="jType" value="outsourced" ${j.repairType==="outsourced"?"checked":""} style="width:auto"> outsourced repair</label>`:`${ck(j.repairType==="outsourced")}outsourced repair`}</td></tr>
     <tr><td colspan="2"><span class="lab">DATE &amp; TIME STARTED:</span>${e("start")?F("jStart",toLocalInput(j.dateStarted),1,"","datetime-local"):esc(fmtDT(j.dateStarted))}</td><td><span class="lab">DATE &amp; TIME COMPLETED:</span>${e("done")?F("jDone",toLocalInput(j.dateCompleted||Date.now()),1,"","datetime-local"):esc(fmtDT(j.dateCompleted))}</td></tr>
    </tbody></table>
@@ -501,7 +568,7 @@ function vJob(){
   const tabs=[["rrf","Repair Request F-MT-2.8"],["jo","Job Order F-MT-2.2"],["parts","Parts"],["photos",`Photos (${photos.length})`],["time","Timeline"]];
   let body="";
   if(dtab==="rrf")body=rrfForm(j,canEditReq(j));
-  else if(dtab==="jo")body=j.joNo||joEditSet(j)?joForm(j,joEditSet(j)):`<p class="mut card">No Job Order yet. The Senior Maintenance Specialist creates it from this request.</p>`;
+  else if(dtab==="jo")body=j.joNo||joEditSet(j)?joForm(j,joEditSet(j))+personnelCard(j):`<p class="mut card">No Job Order yet. The Senior Maintenance Specialist creates it from this request.</p>`;
   else if(dtab==="parts")body=vParts(j);
   else if(dtab==="photos")body=`<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px"><b>Proof of transaction photos</b>${canUpload(j)?`<label class="btn g">Upload photo<input type="file" accept="image/*" multiple class="hide" id="upPh"></label>`:`<span class="sm mut">Upload is open to the user handling the current step</span>`}</div><div class="phs">${photos.map(p=>`<figure><img src="${p.data}" alt=""><figcaption>${esc(ST[p.stage]?.t||p.stage)} · ${esc(p.by)}<br>${fmtDT(p.at)}${p.caption?"<br>"+esc(p.caption):""}</figcaption></figure>`).join("")||'<p class="mut">No photos yet.</p>'}</div></div>`;
   else body=vTimeline(j);
@@ -612,7 +679,7 @@ function addLog(j,action,to,note=""){j.log.push({at:Date.now(),by:me.name,byId:m
 const PERM={submitReq:["REQ"],saveReq:["REQ"],cancelReq:["REQ"],confirm:["REQ"],reopen:["REQ"],
   createJO:["SPEC"],addJO:["SPEC"],reqParts:["MGR"],addNew:["MGR"],rmNew:["MGR"],sendAddl:["MGR"],cancelAddl:["MGR"],submitParts:["MGR"],noParts:["MGR"],addPart:["MGR"],rmPart:["MGR"],complete:["MGR"],
   approve:["MGR"],returnJO:["MGR"],issue:["WH"],partial:["WH"],forPurchase:["WH"],saveArrival:["WH"],
-  editUser:["MGR"],saveUser:["MGR"],delUser:["MGR"],delUserOk:["MGR"],saveSet:["MGR"],backup:["MGR"],resetAll:["MGR"],resetOk:["MGR"],clearSample:["MGR"],clearOk:["MGR"],
+  editUser:["MGR"],saveUser:["MGR"],delUser:["MGR"],delUserOk:["MGR"],saveSet:["MGR"],saveRates:["MGR"],backup:["MGR"],resetAll:["MGR"],resetOk:["MGR"],clearSample:["MGR"],clearOk:["MGR"],
   addBU:["MGR"],saveBU:["MGR"],renameBU:["MGR"],saveRename:["MGR"],delBU:["MGR"]};
 const STEP={saveReq:["REQUESTED"],cancelReq:["REQUESTED"],confirm:["COMPLETED"],reopen:["COMPLETED"],
   createJO:["REQUESTED","RETURNED"],addJO:["REQUESTED","JO_CREATED","RETURNED","APPROVED","FOR_ISSUANCE","IN_REPAIR","COMPLETED","CLOSED"],reqParts:["IN_REPAIR"],addNew:["IN_REPAIR"],rmNew:["IN_REPAIR"],sendAddl:["IN_REPAIR"],cancelAddl:["IN_REPAIR"],submitParts:["APPROVED"],noParts:["APPROVED"],addPart:["APPROVED"],rmPart:["APPROVED"],complete:["IN_REPAIR"],
@@ -672,7 +739,8 @@ async function doAct(a,arg){
   if(a==="cancelReq")return ask("Cancel this request?","Reason",true,async n=>{addLog(j,"CANCEL","CANCELLED",n);await Store.saveJob(j);render()});
   if(a==="createJO"){
     if(dtab!=="jo"){dtab="jo";render();return toast("Fill in the Job Order, then press the button again.")}
-    if(!val("jDiag")||!val("jInsp"))return toast("Initial diagnosis and inspected/conducted by are required.");
+    inspFlush();
+    if(!val("jDiag")||!val("jInsp"))return toast("Initial diagnosis and at least one personnel (inspected/conducted by) are required.");
     const resub=j.status==="RETURNED";
     Object.assign(j,{equipmentId:val("jEqId"),joDate:fromDateInput(val("jDate")),section:val("jSec"),inspectedBy:val("jInsp"),initialDiagnosis:val("jDiag"),repairType:(document.querySelector('input[name="jType"]:checked')||{}).value||"in-house",dateStarted:val("jStart")?new Date(val("jStart")).getTime():Date.now(),joPreparedBy:me.name});
     if(!j.joNo){j.joNo=S.settings.joPrefix+" "+String(S.settings.nextJO).padStart(6,"0");S.settings.nextJO++;await Store.saveSettings()}
@@ -739,6 +807,11 @@ async function doAct(a,arg){
   if(a==="complete"){
     if(dtab!=="jo"){dtab="jo";render();return toast("Fill in Details of Work Done, then press the button again.")}
     if(!val("jWork"))return toast("Details of work done is required.");
+    const pr=(document.getElementById("phBody")?readPers():persRows(j)).filter(r=>r.name);
+    if(!pr.length)return toast("Add at least one personnel who performed the work.");
+    if(pr.some(r=>!(Number(r.hours)>0)))return toast("Enter the hours worked for each personnel.");
+    j.personnel=pr.map(r=>{const h=Number(r.hours),rt=rateOf(r.name);return{name:r.name,hours:h,rate:rt,cost:Math.round(h*rt*100)/100}});
+    j.laborHours=j.personnel.reduce((a,r)=>a+r.hours,0);j.laborCost=Math.round(j.personnel.reduce((a,r)=>a+r.cost,0)*100)/100;persDraft=null;
     j.detailsOfWork=val("jWork");j.dateCompleted=val("jDone")?new Date(val("jDone")).getTime():Date.now();
     addLog(j,"COMPLETE","COMPLETED");await Store.saveJob(j);toast("Sent to the requester for confirmation.");return render();
   }
@@ -757,7 +830,7 @@ document.addEventListener("change",async e=>{if(e.target.id==="upPh"&&e.target.f
 function printPaper(title){
   const inner=$("#printArea").innerHTML;
   const css=[...document.querySelectorAll("style")].map(x=>x.textContent).join("\n");
-  const fix=`:root{color-scheme:light!important}html,body{background:#fff!important;color:#000;margin:0}#printArea{display:block!important}#printArea .paper{border:0;max-width:none}@media screen{#printArea .paper{margin:0 auto}}@page{size:A4;margin:14mm}#printArea,#printArea *{-webkit-print-color-adjust:exact;print-color-adjust:exact}`;
+  const fix=`:root{color-scheme:light!important}html,body{background:#fff!important;color:#000;margin:0}#printArea{display:block!important}#printArea .paper{border:0;max-width:none}@media screen{#printArea .paper{margin:0 auto}}@page{size:A4;margin:14mm}#printArea,#printArea *{-webkit-print-color-adjust:exact;print-color-adjust:exact}.k4{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px}.kc{padding:8px 10px}.kc .v{font-size:19px}.kc .v.t{font-size:14px}.ch2{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}.kc,.chart{break-inside:avoid}table tr{break-inside:avoid}`;
   const old=document.getElementById("printFrame");if(old)old.remove();
   const f=document.createElement("iframe");f.id="printFrame";f.setAttribute("aria-hidden","true");
   f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
@@ -778,15 +851,17 @@ function printForm(which){
 function vReports(){
   return `<div class="card"><div class="row" style="justify-content:space-between"><h1 class="h2" style="margin:0">Activity summaries</h1><div class="row"><button class="btn" data-act="csv">Download CSV</button><button class="btn" data-act="copyCsv">Copy CSV</button><button class="btn" data-act="printRep">Print</button></div></div>
   <div class="row" style="margin:12px 0">
-   <select id="rType" style="width:auto"><option value="day">Daily</option><option value="week">Weekly</option><option value="month" selected>Monthly</option><option value="year">Annual</option></select>
-   <input id="rDate" type="date" value="${toDateInput()}" style="width:auto">
+   <select id="rType" style="width:auto"><option value="day">Daily</option><option value="week">Weekly</option><option value="month" selected>Monthly</option><option value="year">Annual</option><option value="custom">Custom range</option></select>
+   <input id="rDate" type="date" value="${toDateInput()}" style="width:auto" title="Date (start date for a custom range)">
+   <input id="rTo" type="date" value="${toDateInput()}" style="width:auto;display:none" title="End date">
    ${me.role!=="REQ"?`<select id="rBU" style="width:auto"><option value="">All business units</option>${(S.settings.bus||[]).map(b=>`<option>${esc(b)}</option>`).join("")}</select>`:""}
   </div><div id="rOut"></div></div>`;
 }
 let lastRep=null;
-function range(type,dStr){
+function range(type,dStr,toStr){
   const d=new Date(fromDateInput(dStr));let a,b,lab;
-  if(type==="day"){a=new Date(d);b=new Date(d);b.setDate(b.getDate()+1);lab=fmtD(a)}
+  if(type==="custom"){a=new Date(d);b=new Date(fromDateInput(toStr||dStr));if(b<a)[a,b]=[b,a];const e=new Date(b);b=new Date(b);b.setDate(b.getDate()+1);lab=`${fmtD(a)} → ${fmtD(e)}`}
+  else if(type==="day"){a=new Date(d);b=new Date(d);b.setDate(b.getDate()+1);lab=fmtD(a)}
   else if(type==="week"){a=new Date(d);a.setDate(a.getDate()-((a.getDay()+6)%7));b=new Date(a);b.setDate(b.getDate()+7);const e=new Date(b-1);lab=`Week of ${fmtD(a)} – ${fmtD(e)}`}
   else if(type==="month"){a=new Date(d.getFullYear(),d.getMonth(),1);b=new Date(d.getFullYear(),d.getMonth()+1,1);lab=a.toLocaleDateString("en-US",{month:"long",year:"numeric"})}
   else{a=new Date(d.getFullYear(),0,1);b=new Date(d.getFullYear()+1,0,1);lab="Year "+d.getFullYear()}
@@ -794,7 +869,7 @@ function range(type,dStr){
 }
 function runReport(){
   const out=$("#rOut");if(!out)return;
-  const R=range($("#rType").value,$("#rDate").value||toDateInput());
+  const R=range($("#rType").value,$("#rDate").value||toDateInput(),$("#rTo")?.value);
   const bu=$("#rBU")?.value||"";
   let J=myJobs();if(bu)J=J.filter(j=>j.bu===bu);
   const ev=J.flatMap(j=>j.log.filter(l=>!l.linked).map(l=>({...l,j}))).filter(l=>l.at>=R.a&&l.at<R.b).sort((x,y)=>x.at-y.at);
@@ -817,6 +892,8 @@ function runReport(){
   const bars=o=>{const e=Object.entries(o).sort((a,b)=>b[1]-a[1]);const m=Math.max(1,...e.map(x=>x[1]));return e.length?e.map(([k,v])=>`<div class="bar"><span>${esc(k)}</span><i style="width:${v/m*100}%"></i><b class="num">${v}</b></div>`).join(""):'<p class="mut sm">None in this period.</p>'};
   lastRep={R,bu,ev};
   out.innerHTML=`<h2 class="h2" style="font-size:18px">${esc(R.lab)}${bu?" · "+esc(bu):""}</h2>
+  ${joSummary(J,R)}
+  <h3 class="secth">Workflow activity</h3>
   <div class="kpis">${[["Requests received",c("REQUEST")],["Job Orders created",c("JO")+c("RESUBMIT")],["JOs approved",c("APPROVE")],["Parts issuances",c("ISSUE")+c("PARTIAL")],["Jobs completed",c("COMPLETE")],["Confirmed job done",c("CONFIRM")],["Reopened / returned",c("REOPEN")+c("RETURN")],["Open at end of period",backlog]].map(([l,v])=>`<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("")}</div>
   <div class="grid2">
    <div class="card"><b>Requests received over the period</b><div class="cols" style="margin-top:14px">${buckets.map(k=>`<div style="height:${k.v/mx*100}%" title="${esc(k.l)}: ${k.v}">${k.v?`<span>${k.v}</span>`:""}</div>`).join("")}</div><div class="cl">${buckets.map((k,i)=>`<span>${buckets.length>16&&i%3?"":esc(k.l)}</span>`).join("")}</div></div>
@@ -829,6 +906,66 @@ function runReport(){
    <div class="card"><b>Entries by user</b><div style="margin-top:8px">${bars(byUser)}</div></div>
   </div>
   <div class="card" style="margin-top:16px"><b>All activities (${ev.length})</b><div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>Date &amp; time</th><th>Activity</th><th>Unit</th><th>BU</th><th>JO no.</th><th>By</th><th>Remarks</th></tr></thead><tbody>${ev.slice().reverse().map(l=>`<tr><td class="sm">${fmtDT(l.at)}</td><td>${esc(ACTION_LABEL[l.action]||l.action)}</td><td><a href="#" data-open="${esc(l.j.id)}">${esc(l.j.equipment)}</a></td><td>${esc(l.j.bu)}</td><td>${esc(l.j.joNo||"")}</td><td>${esc(l.by)}</td><td class="sm">${esc(l.note||"")}</td></tr>`).join("")||'<tr><td colspan="7" class="mut">No activity in this period.</td></tr>'}</tbody></table></div></div>`;
+}
+const jHrs=j=>j.laborHours!=null?Number(j.laborHours):(j.personnel||[]).reduce((a,r)=>a+(Number(r.hours)||0),0);
+const jCost=j=>j.laborCost!=null?Number(j.laborCost):(j.personnel||[]).reduce((a,r)=>a+(Number(r.hours)||0)*(r.rate!=null?Number(r.rate):rateOf(r.name)),0);
+const mdy=t=>{const d=new Date(t);return`${pad(d.getMonth()+1)}/${pad(d.getDate())}/${d.getFullYear()}`};
+function niceMax(v){if(!(v>0))return 1;const raw=v/5,m=Math.pow(10,Math.floor(Math.log10(raw)));const st=[1,2,2.5,5,10].map(x=>x*m).find(x=>x>=raw);return st*5}
+function svgChart(pts,kind,fmtY){
+  const W=640,H=270,L=62,Rr=10,T=14,B=62,iw=W-L-Rr,ih=H-T-B,top=Math.max(0,...pts.map(p=>p.v)),mx=kind==="bar"?Math.max(5,Math.ceil(niceMax(top))):niceMax(top),n=pts.length||1;
+  const X=i=>L+(n===1?iw/2:(kind==="bar"?(i+0.5)*iw/n:i*iw/(n-1))),Y=v=>T+ih-(v/mx)*ih;
+  let g="";for(let k=0;k<=5;k++){const v=mx*k/5,y=Y(v);g+=`<line x1="${L}" x2="${W-Rr}" y1="${y}" y2="${y}" stroke="currentColor" stroke-opacity=".12"/><text x="${L-6}" y="${y+3}" text-anchor="end">${esc(fmtY(v))}</text>`}
+  const every=Math.max(1,Math.ceil(n/16));let xl="";pts.forEach((p,i)=>{if(i%every===0)xl+=`<text transform="translate(${X(i)},${H-B+12}) rotate(-45)" text-anchor="end">${esc(p.l)}</text>`});
+  let m="";
+  if(kind==="bar"){const bw=Math.max(2,iw/n*0.7);pts.forEach((p,i)=>{if(p.v>0)m+=`<rect x="${X(i)-bw/2}" y="${Y(p.v)}" width="${bw}" height="${T+ih-Y(p.v)}" fill="#8f3a4a"><title>${esc(p.l)}: ${p.v}</title></rect>`})}
+  else{const d=pts.map((p,i)=>`${i?"L":"M"}${X(i).toFixed(1)},${Y(p.v).toFixed(1)}`).join("");m=`<path d="${d} L${X(n-1)},${T+ih} L${X(0)},${T+ih}Z" fill="#7A1F2B" fill-opacity=".08"/><path d="${d}" fill="none" stroke="#7A1F2B" stroke-width="2"/>`+pts.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(p.v)}" r="3" fill="#fff" stroke="#7A1F2B" stroke-width="2"><title>${esc(p.l)}: ${esc(fmtY(p.v))}</title></circle>`).join("")}
+  return`<svg viewBox="0 0 ${W} ${H}" role="img" style="color:var(--ink)">${g}<line x1="${L}" x2="${W-Rr}" y1="${T+ih}" y2="${T+ih}" stroke="currentColor" stroke-opacity=".35"/>${m}${xl}</svg>`;
+}
+function groupStats(list){
+  if(!list.length)return null;
+  const tH=list.reduce((a,j)=>a+jHrs(j),0),lg=list.reduce((a,j)=>jHrs(j)>jHrs(a)?j:a,list[0]);
+  const u={};list.forEach(j=>{const k=(j.equipment||"—").trim();u[k]=(u[k]||0)+1});const top=Object.entries(u).sort((a,b)=>b[1]-a[1])[0];
+  return{n:list.length,tH,avg:tH/list.length,lg,lgH:jHrs(lg),unit:top[0],unitN:top[1]};
+}
+function rtTable(title,rows){
+  return`<div class="card" style="margin-top:16px"><b>${title}</b><div class="scroll" style="margin-top:8px"><table class="stack rt"><thead><tr><th>${/week/i.test(title)?"Week":"Month"}</th><th class="num">Total JOs</th><th class="num">Total hrs</th><th class="num">Avg repair</th><th>Longest repair</th><th class="num">Longest hrs</th><th>Most repaired unit</th><th class="num">JO count</th></tr></thead><tbody>
+  ${rows.map(([lab,st])=>st?`<tr><td><b>${esc(lab)}</b></td><td class="num">${st.n}</td><td class="num">${hrsFmt(st.tH)}</td><td class="num av">${hrsFmt(st.avg)}</td><td>${esc(st.lg.equipment)} · ${esc(st.lg.joNo||"")}</td><td class="num hi">${hrsFmt(st.lgH)}</td><td><b>${esc(st.unit)}</b></td><td class="num">${st.unitN}</td></tr>`:`<tr><td><b>${esc(lab)}</b></td><td class="num">0</td><td colspan="6" class="mut sm">No Job Orders completed</td></tr>`).join("")}
+  </tbody></table></div></div>`;
+}
+function joSummary(J,R){
+  const C=J.filter(j=>j.dateCompleted&&j.dateCompleted>=R.a&&j.dateCompleted<R.b&&["COMPLETED","CLOSED"].includes(j.status));
+  const head=`<h3 class="secth">Job Order summary <span class="sm mut" style="font-weight:400">— Job Orders completed in this period; hours and labor cost from the personnel entered at completion</span></h3>`;
+  if(!C.length)return head+`<p class="card mut">No Job Orders were completed in this period.</p>`;
+  const tH=C.reduce((a,j)=>a+jHrs(j),0),tC=C.reduce((a,j)=>a+jCost(j),0),st=groupStats(C);
+  const mech={};C.forEach(j=>(j.personnel||[]).forEach(r=>{mech[r.name]=(mech[r.name]||0)+(Number(r.hours)||0)}));const tm=Object.entries(mech).sort((a,b)=>b[1]-a[1])[0];
+  const noRate=C.filter(j=>(j.personnel||[]).some(r=>!(Number(r.rate)||rateOf(r.name)))).length;
+  const span=`${mdy(R.a)} → ${mdy(R.b-1)}`;
+  const k=(cls,l,v,sub,t)=>`<div class="kc ${cls}"><div class="l">${l}</div><div class="v${t?" t":""}">${v}</div><div class="s">${sub}</div></div>`;
+  // trend buckets: daily up to 93 days, else monthly
+  const days=Math.round((R.b-R.a)/86400000),bk=[];
+  if(days<=93){let t=new Date(R.a);while(t.getTime()<R.b){const a=t.getTime(),n=new Date(t);n.setDate(n.getDate()+1);bk.push({l:mdy(a),a,b:n.getTime()});t=n}}
+  else{let t=new Date(new Date(R.a).getFullYear(),new Date(R.a).getMonth(),1);while(t.getTime()<R.b){const a=Math.max(t.getTime(),R.a),n=new Date(t.getFullYear(),t.getMonth()+1,1);bk.push({l:t.toLocaleDateString("en-US",{month:"short",year:"2-digit"}),a,b:Math.min(n.getTime(),R.b)});t=n}}
+  bk.forEach(x=>{const L=C.filter(j=>j.dateCompleted>=x.a&&j.dateCompleted<x.b);x.c=L.reduce((s,j)=>s+jCost(j),0);x.n=L.length});
+  // month and week tables
+  const months=[];{let t=new Date(new Date(R.a).getFullYear(),new Date(R.a).getMonth(),1);while(t.getTime()<R.b){const n=new Date(t.getFullYear(),t.getMonth()+1,1);months.push([t.toLocaleDateString("en-US",{month:"short",year:"numeric"}),groupStats(C.filter(j=>j.dateCompleted>=t.getTime()&&j.dateCompleted<n.getTime()))]);t=n}}
+  const weeks=[];{let t=new Date(R.a);t.setDate(t.getDate()-t.getDay());t.setHours(0,0,0,0);while(t.getTime()<R.b){const n=new Date(t);n.setDate(n.getDate()+7);const e=new Date(n);e.setDate(e.getDate()-1);weeks.push([`${mdy(t)} – ${mdy(e)}`,groupStats(C.filter(j=>j.dateCompleted>=t.getTime()&&j.dateCompleted<n.getTime()))]);t=n}}
+  const wk=weeks.length>26?weeks.filter(w=>w[1]):weeks;
+  return head+`<div class="k4">
+   ${k("","Total job orders",C.length,span)}
+   ${k("g","Total labor cost",peso(tC),span+(noRate?` · ${noRate} JO(s) with a missing rate`:""))}
+   ${k("b","Total billed hours",hrsFmt(tH),span)}
+   ${k("o","Avg cost / JO",peso(tC/C.length),"per job order")}
+   ${k("","Avg repair time",hrsFmt(tH/C.length),"hrs per JO")}
+   ${k("","Longest repair",hrsFmt(st.lgH),`${esc(st.lg.equipment)} · ${esc(st.lg.joNo||"")}`)}
+   ${k("","Most repaired unit",esc(st.unit),`${st.unitN} JO${st.unitN>1?"s":""}`,1)}
+   ${k("","Most active mechanic",tm?esc(tm[0]):"—",tm?`${hrsFmt(tm[1])} hrs`:"no personnel hours yet",1)}
+  </div>
+  <div class="ch2">
+   <div class="card chart"><b>Labor cost trend</b>${svgChart(bk.map(x=>({l:x.l,v:x.c})),"line",v=>"₱"+Math.round(v).toLocaleString("en-PH"))}</div>
+   <div class="card chart"><b>JOs per date</b>${svgChart(bk.map(x=>({l:x.l,v:x.n})),"bar",v=>String(Math.round(v*10)/10))}</div>
+  </div>
+  ${rtTable("Repair time summary — by month",months)}
+  ${rtTable("Repair time summary — by week",wk)}`;
 }
 function purchaseReport(J,R){
   const L=J.flatMap(j=>(j.parts||[]).filter(p=>p.forPurchase&&p.prAt).map(p=>({...p,j}))).filter(p=>(p.prAt>=R.a&&p.prAt<R.b)||(p.arrAt&&p.arrAt>=R.a&&p.arrAt<R.b)||(!p.arrAt&&p.prAt<R.b));
@@ -850,6 +987,13 @@ function vLog(){
 }
 
 /* ===================== SETTINGS (Manager) ===================== */
+function ratesCard(){
+  const R=S.settings.rates||{},names=[...new Set([...PERSONNEL,...Object.keys(R)])];
+  return `<div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 class="h2" style="margin:0">Mechanic rates (₱ per hour)</h2><button class="btn p" data-act="saveRates">Save rates</button></div>
+  <p class="sm mut">Used for the labor cost in Summaries. Each Job Order keeps the rate in force when it was marked completed, so a later change does not alter past Job Orders.</p>
+  <div class="scroll" style="max-height:420px"><table><thead><tr><th>Personnel</th><th class="num">Rate per hour (₱)</th></tr></thead><tbody>${names.map(n=>`<tr><td>${esc(n)}</td><td class="num"><input data-rate="${esc(n)}" type="number" min="0" step="0.01" value="${esc(R[n]??"")}" style="width:140px"></td></tr>`).join("")}</tbody></table></div>
+  <div class="row" style="margin-top:8px;gap:8px"><input id="nrName" placeholder="Add another name" style="flex:1 1 200px;width:auto"><input id="nrRate" type="number" min="0" step="0.01" placeholder="Rate" style="width:120px"></div></div>`;
+}
 function vSettings(){
   const bus=S.settings.bus||[];
   return `<div class="card" style="margin-bottom:16px"><div class="row" style="justify-content:space-between"><h1 class="h2" style="margin:0">Business units and requesters</h1><button class="btn p" data-act="addBU">+ Add business unit</button></div>
@@ -858,6 +1002,7 @@ function vSettings(){
   <div class="card"><h1 class="h2">Users and passwords</h1><p class="mut sm" style="margin-top:-6px">Each user signs in with their own password. Add one requester account per business unit.</p>
   <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Role</th><th>Business unit</th><th></th></tr></thead><tbody>${S.users.map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(ROLES[u.role])}</td><td>${esc(u.bu)}</td><td><div class="row"><button class="btn" data-act="editUser" data-arg="${esc(u.id)}">Edit / reset password</button>${u.id!==me.id?`<button class="btn d" data-act="delUser" data-arg="${esc(u.id)}">Remove</button>`:""}</div></td></tr>`).join("")}</tbody></table></div>
   <button class="btn p" data-act="editUser" data-arg="" style="margin-top:10px">+ Add user</button></div>
+  ${ratesCard()}
   <div class="grid2" style="margin-top:16px">
    <div class="card"><h2 class="h2">Numbering</h2>
     <label class="sm" style="font-weight:700">Job Order prefix</label><input id="sPre" value="${esc(S.settings.joPrefix)}">
@@ -878,6 +1023,7 @@ async function settingsAct(a,arg){
   if(a==="saveUser"){const old=S.users.find(x=>x.id===arg);const p=val("uP");if(!val("uN"))return toast("Name is required.");if(!old&&p.length<4)return toast("Password must be at least 4 characters.");if(p&&p.length<4)return toast("Password must be at least 4 characters.");const u={...(old||{id:uid()}),name:val("uN"),role:val("uR"),bu:val("uB")||(val("uR")==="REQ"?"":"PEMR")};if(u.role==="REQ"&&!u.bu)return toast("Requesters need a business unit.");if(p)u.pin=await hash(p);await Store.saveUser(u);if(u.role==="REQ"&&!(S.settings.bus||[]).includes(u.bu)){S.settings.bus=[...(S.settings.bus||[]),u.bu];await Store.saveSettings()}closeModal();toast("User saved.");return render()}
   if(a==="delUser"){modal(`<h3>Remove this user?</h3><p>Their past log entries stay.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Cancel</button><button class="btn d" data-act="delUserOk" data-arg="${esc(arg)}">Remove</button></div>`);return}
   if(a==="delUserOk"){await Store.delUser(arg);closeModal();return render()}
+  if(a==="saveRates"){const R={};document.querySelectorAll("[data-rate]").forEach(i=>{if(i.value!=="")R[i.dataset.rate]=Number(i.value)});const nn=val("nrName");if(nn)R[nn]=Number(val("nrRate")||0);S.settings.rates=R;await Store.saveSettings();toast("Mechanic rates saved.");return render()}
   if(a==="saveSet"){S.settings.joPrefix=val("sPre")||"BBB";S.settings.nextJO=Number(val("sNext"))||S.settings.nextJO;await Store.saveSettings();toast("Settings saved.");return render()}
   if(a==="addBU"){const fixed=arg||"";modal(`<h3>${fixed?"Add requester to "+esc(fixed):"Add business unit"}</h3>${fixed?"":`<label>Business unit name</label><input id="bN" placeholder="e.g. GWS, CPS, Feedmix">`}<label>Requester name</label><input id="bR" placeholder="e.g. GWS Requester or the person's name"><label>Requester password</label><input id="bP" type="password" autocomplete="new-password"><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="close">Cancel</button><button class="btn p" data-act="saveBU" data-arg="${esc(fixed)}">Save</button></div>`);return}
   if(a==="saveBU"){const b=arg||val("bN");if(!b)return toast("Business unit name is required.");if(!arg&&(S.settings.bus||[]).some(x=>x.toLowerCase()===b.toLowerCase()))return toast("That business unit already exists.");if(!val("bR"))return toast("Requester name is required.");if(val("bP").length<4)return toast("Password must be at least 4 characters.");
