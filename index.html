@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -362,7 +362,7 @@ function render(){
   const un=unreadN();const bn=$("#bellN");bn.textContent=un>99?"99+":un;bn.classList.toggle("hide",!un);
   const tabs=[["dash","Dashboard"],["list","Requests & JOs"]];
   if(me.role==="REQ")tabs.push(["new","New request"]);
-  tabs.push(["reports","Summaries"],["log","Activity log"]);
+  if(me.role==="MGR")tabs.push(["reports","Summaries"]);tabs.push(["log","Activity log"]);
   if(me.role==="MGR")tabs.push(["settings","Settings"]);
   tabs.push(["out","Sign out"]);
   $("#tabs").innerHTML=tabs.map(([k,t])=>`<button data-tab="${k}" class="${view===k?"on":""}">${t}</button>`).join("");
@@ -372,13 +372,14 @@ function render(){
   else if(view==="list")v.innerHTML=vList();
   else if(view==="new")v.innerHTML=vNew();
   else if(view==="job")v.innerHTML=vJob();
-  else if(view==="reports"){v.innerHTML=vReports();runReport()}
+  else if(view==="reports"&&me.role==="MGR"){v.innerHTML=vReports();runReport()}
+  else if(view==="reports"){view="dash";return render()}
   else if(view==="log")v.innerHTML=vLog();
   else if(view==="settings")v.innerHTML=vSettings();
 }
 document.addEventListener("click",e=>{
   if(e.target.closest('a[href="#"]'))e.preventDefault();
-  const t=e.target.closest("[data-tab]");if(t){if(t.dataset.tab==="out")return logout();view=t.dataset.tab;openId=null;render();scrollTo(0,0);return}
+  const t=e.target.closest("[data-tab]");if(t){if(t.dataset.tab==="out")return logout();if(t.dataset.tab==="reports"&&me.role!=="MGR")return;view=t.dataset.tab;openId=null;render();scrollTo(0,0);return}
   const o=e.target.closest("[data-open]");if(o){openId=o.dataset.open;view="job";dtab="rrf";render();scrollTo(0,0);return}
   const f=e.target.closest("[data-flow]");if(f){flt.status=f.dataset.flow;view="list";render();return}
   const d=e.target.closest("[data-dtab]");if(d){dtab=d.dataset.dtab;render();return}
@@ -502,6 +503,7 @@ function persRows(j){
 function personnelCard(j){
   const edit=me.role==="MGR"&&j.status==="IN_REPAIR";
   if(!edit&&!(j.personnel&&j.personnel.length))return"";
+  if(me.role==="REQ")return"";
   const R=edit?persRows(j):j.personnel;
   const rt=r=>edit?rateOf(r.name):Number(r.rate||0);
   const tH=R.reduce((a,r)=>a+(Number(r.hours)||0),0),tC=R.reduce((a,r)=>a+(Number(r.hours)||0)*rt(r),0);
@@ -529,7 +531,7 @@ document.addEventListener("click",e=>{
 });
 function joForm(j,edit){
   const e=k=>edit&&edit.includes(k);
-  const persTxt=(j.personnel||[]).length?"\n\nPersonnel: "+j.personnel.map(r=>`${r.name} — ${hrsFmt(r.hours)} hrs`).join("; "):"";
+  const persTxt=(j.personnel||[]).length?"\n\nPersonnel: "+j.personnel.map(r=>me.role==="REQ"?r.name:`${r.name} — ${hrsFmt(r.hours)} hrs`).join("; "):"";
   const partsTxt=(j.parts||[]).length?"\n\nParts: "+j.parts.map(p=>`${p.desc} — ${p.qty} ${p.unit}${p.issued?` (issued ${p.issued}${p.slip?", "+p.slip:""})`:""}`).join("; "):"";
   const ck=v=>`<span class="chk">${v?"✓":""}</span>`;
   return `<div class="paper">
