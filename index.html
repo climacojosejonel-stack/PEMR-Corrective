@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -135,6 +135,7 @@ main{max-width:1280px;margin:0 auto;padding:18px max(3vw,14px) 60px}
 .phs img{width:100%;height:130px;object-fit:cover;display:block;cursor:zoom-in}
 .phs figcaption{font-size:12px;padding:6px 8px;color:var(--mut)}
 .parts input{padding:6px 8px}
+.addl{display:inline-block;font-size:11px;font-weight:700;color:#6b3fa0;border:1px solid #6b3fa0;border-radius:8px;padding:0 6px;margin-left:4px}
 .bar{display:grid;grid-template-columns:120px minmax(0,1fr) 46px;gap:8px;align-items:center;margin:5px 0;font-size:13px}
 .bar i{display:block;height:14px;background:var(--m);border-radius:3px}
 .cols{display:flex;align-items:flex-end;gap:3px;height:150px;border-bottom:1px solid var(--line);padding-top:10px}
@@ -150,7 +151,7 @@ main{max-width:1280px;margin:0 auto;padding:18px max(3vw,14px) 60px}
 #modal label{display:block;font-weight:700;font-size:13px;margin:12px 0 4px}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1d1a18;color:#fff;padding:10px 16px;border-radius:8px;z-index:60;font-size:14px;max-width:90vw}
 #printArea{display:none}
-@media print{body>*:not(#printArea){display:none!important}#printArea{display:block!important}#printArea .paper{border:0;max-width:none;padding:0}.paper input,.paper textarea{background:none;border:0}@page{size:A4;margin:14mm}}
+@media print{html,body{background:#fff!important}#printArea,#printArea *{-webkit-print-color-adjust:exact;print-color-adjust:exact}body>*:not(#printArea){display:none!important}#printArea{display:block!important}#printArea .paper{border:0;max-width:none;padding:0}.paper input,.paper textarea{background:none;border:0}@page{size:A4;margin:14mm}}
 </style>
 <div id="modal" class="hide"><div class="box" id="mbox"></div></div>
 <div id="toast" class="hide"></div>
@@ -179,9 +180,9 @@ const STAGES = [
   {k:"REQUESTED",t:"Repair request",o:"SPEC",d:"Waiting for Job Order"},
   {k:"JO_CREATED",t:"Job Order created",o:"MGR",d:"Waiting for approval"},
   {k:"RETURNED",t:"Returned JO",o:"SPEC",d:"Revise and resubmit"},
-  {k:"APPROVED",t:"Approved",o:"SPEC",d:"Input parts needed"},
+  {k:"APPROVED",t:"Approved",o:"MGR",d:"Input parts needed"},
   {k:"FOR_ISSUANCE",t:"For parts issuance",o:"WH",d:"Issue parts"},
-  {k:"IN_REPAIR",t:"In repair",o:"SPEC",d:"Mark job completed"},
+  {k:"IN_REPAIR",t:"In repair",o:"MGR",d:"Input work done and mark completed"},
   {k:"COMPLETED",t:"Completed",o:"REQ",d:"Requester to confirm"},
   {k:"CLOSED",t:"Job done",o:null,d:"Confirmed by requester"},
   {k:"CANCELLED",t:"Cancelled",o:null,d:""}
@@ -190,7 +191,7 @@ const ST = Object.fromEntries(STAGES.map((s,i)=>[s.k,{...s,i}]));
 const COLORS = {REQUESTED:"#8a5a00",JO_CREATED:"#7A1F2B",RETURNED:"#a3242f",APPROVED:"#2d5f8a",FOR_ISSUANCE:"#6b3fa0",IN_REPAIR:"#b25f00",COMPLETED:"#1f7a4d",CLOSED:"#555",CANCELLED:"#999"};
 const SECTIONS = ["Underchassis","Overhauling","Auto-Electrical","Welding / Machining","Painting","Aircon","Tire","Logistics","External Provider"];
 const PERSONNEL = ["Joenito Jacob","Jae Vonne Erodias","Roberto Cruz Jr","Rommil Balijado","Robert Benitez","Ric Lawrence Alday","Aljohn Valderama","Daniel Vizconde","Ian Bautista","Bryan Sarmiento","Ferdinand Atayde","Lowe Remegio","Ruffy Maninding","John Francis Celosa","Aldrin Butuhan","Jerome Jose","Rex Naelgaz","Jeboy Erbite","Marlon Santos","Arturo Jacinto","Geram Rivera","Daniel Bernardo","Lord Bryan Solitario","Gerrymy Tantengco","Edver Montaya","Gary Caparas","Luisito Dela Cruz","Albert John Dayao","Dominador Esquivel","Lorenzo Espiritu","Christian Dela Cruz","Rodel Veralde"];
-const ACTION_LABEL = {REQUEST:"Repair request submitted",EDIT_REQ:"Request edited",CANCEL:"Request cancelled",JO:"Job Order created",RESUBMIT:"Job Order resubmitted",APPROVE:"Job Order approved",RETURN:"Job Order returned",PARTS:"Parts needed entered",NOPARTS:"No parts needed — repair started",ISSUE:"Parts issued",PARTIAL:"Partial issuance saved",COMPLETE:"Job marked completed",CONFIRM:"Job done confirmed",REOPEN:"Reopened by requester",PHOTO:"Photo uploaded",NOTE:"Remark added"};
+const ACTION_LABEL = {REQUEST:"Repair request submitted",EDIT_REQ:"Request edited",CANCEL:"Request cancelled",JO:"Job Order created",RESUBMIT:"Job Order resubmitted",APPROVE:"Job Order approved",RETURN:"Job Order returned",PARTS:"Parts needed entered",ADDPARTS:"Additional parts requested",NOPARTS:"No parts needed — repair started",ISSUE:"Parts issued",PARTIAL:"Partial issuance saved",COMPLETE:"Job marked completed",CONFIRM:"Job done confirmed",REOPEN:"Reopened by requester",PHOTO:"Photo uploaded",NOTE:"Remark added"};
 
 /* ===================== HELPERS ===================== */
 const $ = s=>document.querySelector(s);
@@ -290,6 +291,8 @@ async function seedData(withSamples){
 
 /* ===================== SESSION ===================== */
 let me = null, view = "dash", openId = null, dtab = "rrf", flt = {status:"",bu:"",q:""};
+let partsDraft = null;
+let addlMode = null, addlDraft = null; /* Manager: additional parts being requested during repair */ /* {jobId,status,rows}: parts typed but not yet sent; survives live refreshes */
 const myJobs = ()=>S.jobs.filter(j=>!me||me.role!=="REQ"||j.bu===me.bu);
 const isMine = j=>me && ST[j.status]?.o===me.role && (me.role!=="REQ"||j.bu===me.bu);
 
@@ -314,7 +317,27 @@ $("#loginForm").addEventListener("submit",async e=>{
 function logout(){me=null;known=null;try{sessionStorage.removeItem("emr_cm_me")}catch(e){}$("#app").classList.add("hide");$("#login").classList.remove("hide");renderLogin()}
 
 /* ===================== RENDER ROOT ===================== */
-function rerender(){if(me){const u=S.users.find(x=>x.id===me.id);if(u)me=u;checkNew();render()}else renderLogin()}
+function captureForm(){
+  if(view!=="job"&&view!=="new")return null;
+  const v=$("#view");if(!v)return null;
+  const st={key:view+"|"+openId+"|"+dtab,vals:{},radios:{},focus:null};
+  v.querySelectorAll("input[id],textarea[id],select[id]").forEach(el=>{if(el.type!=="file")st.vals[el.id]=el.value});
+  v.querySelectorAll('input[type="radio"][name]:checked').forEach(el=>{st.radios[el.name]=el.value});
+  const a=document.activeElement;
+  if(a&&v.contains(a)){const tr=a.closest("#ptBody tr");st.focus={id:a.id||null,p:a.dataset?a.dataset.p:null,row:tr?[...tr.parentNode.children].indexOf(tr):-1,s:a.selectionStart,e:a.selectionEnd}}
+  return st;
+}
+function restoreForm(st){
+  if(!st||st.key!==view+"|"+openId+"|"+dtab)return;
+  const v=$("#view");
+  Object.entries(st.vals).forEach(([id,val])=>{const el=document.getElementById(id);if(el&&v.contains(el)&&el.value!==val)el.value=val});
+  Object.entries(st.radios).forEach(([n,val])=>{v.querySelectorAll(`input[type="radio"][name="${n}"]`).forEach(r=>{r.checked=r.value===val})});
+  if(st.focus){let el=null;
+    if(st.focus.id)el=document.getElementById(st.focus.id);
+    else if(st.focus.p&&st.focus.row>=0){const tr=document.querySelectorAll("#ptBody tr")[st.focus.row];el=tr&&tr.querySelector(`[data-p="${st.focus.p}"]`)}
+    if(el){el.focus();try{if(st.focus.s!=null)el.setSelectionRange(st.focus.s,st.focus.e)}catch(e){}}}
+}
+function rerender(){if(me){const u=S.users.find(x=>x.id===me.id);if(u)me=u;checkNew();const st=captureForm();render();restoreForm(st)}else renderLogin()}
 window.addEventListener("storage",e=>{if(e.key===LS_KEY&&e.newValue&&Store.mode==="local"){try{S=JSON.parse(e.newValue);rerender()}catch(x){}}});
 setInterval(()=>{if(me&&Store.mode==="local"){try{const r=JSON.parse(localStorage.getItem(LS_KEY));if(r&&r.jobs&&JSON.stringify(r.jobs).length!==JSON.stringify(S.jobs).length){S=r;rerender()}}catch(x){}}},5000);
 function render(){
@@ -399,6 +422,8 @@ document.addEventListener("change",e=>{
   if(e.target.id==="fB"){flt.bu=e.target.value;render()}
   if(e.target.id==="rType"||e.target.id==="rDate"||e.target.id==="rBU")runReport();
 });
+document.addEventListener("input",e=>{if(e.target.closest&&e.target.closest("#ptNew")&&openId)addlDraft={jobId:openId,rows:readNew()}});
+document.addEventListener("input",e=>{if(e.target.closest&&e.target.closest("#ptBody")){const j=S.jobs.find(x=>x.id===openId);if(j)partsDraft={jobId:j.id,status:j.status,rows:readParts(j)}}});
 document.addEventListener("input",e=>{if(e.target.id==="fQ"){flt.q=e.target.value;clearTimeout(vList.t);vList.t=setTimeout(()=>{render();const i=$("#fQ");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},350)}});
 
 /* ===================== FORMS (ISO coded) ===================== */
@@ -484,29 +509,43 @@ function vJob(){
 }
 const canEditReq=j=>me.role==="REQ"&&j.bu===me.bu&&j.status==="REQUESTED";
 function joEditSet(j){
-  if(me.role!=="SPEC")return null;
-  if(j.status==="REQUESTED"||j.status==="RETURNED")return["eqid","date","insp","diag","type","start"];
-  if(j.status==="IN_REPAIR")return["work","done"];
+  if(me.role==="SPEC"&&(j.status==="REQUESTED"||j.status==="RETURNED"))return["eqid","date","insp","diag","type","start"];
+  if(me.role==="MGR"&&j.status==="IN_REPAIR")return["work","done"];
   return null;
 }
+function draftFor(j){return partsDraft&&partsDraft.jobId===j.id&&partsDraft.status===j.status?partsDraft.rows:null}
+function curParts(j){return draftFor(j)||j.parts||[]}
 function vParts(j){
-  const editSpec=me.role==="SPEC"&&j.status==="APPROVED";
+  const editSpec=me.role==="MGR"&&j.status==="APPROVED";
   const editWH=me.role==="WH"&&j.status==="FOR_ISSUANCE";
-  const P=j.parts&&j.parts.length?j.parts:(editSpec?[{desc:"",qty:1,unit:"pc",issued:0,slip:"",remarks:""}]:[]);
-  if(!P.length)return`<p class="card mut">${j.status==="APPROVED"?"Waiting for the Specialist to input the parts needed.":"No parts recorded for this job."}</p>`;
+  const curB=j.partsBatch||1;
+  const D=(editSpec||editWH)?draftFor(j):null;
+  const P=D&&D.length?D:(j.parts&&j.parts.length?j.parts:(editSpec?[{desc:"",qty:1,unit:"pc",issued:0,slip:"",remarks:""}]:[]));
+  if(!P.length){const mgrRep=me.role==="MGR"&&j.status==="IN_REPAIR";return`<div class="card"><p class="mut" style="margin:0">${j.status==="APPROVED"?"Waiting for the Maintenance Manager to input the parts needed.":"No parts recorded for this job."}</p>${mgrRep?(addlMode===j.id?addlEditor(j):`<button class="btn" data-act="reqParts" style="margin-top:8px">+ Request additional parts</button>`):""}</div>`}
   return `<div class="card parts"><div class="scroll"><table><thead><tr><th>#</th><th>Part / material needed</th><th class="num">Qty</th><th>Unit</th><th class="num">Qty issued</th><th>Issue slip / MRS no.</th><th>Remarks</th>${editSpec?"<th></th>":""}</tr></thead><tbody id="ptBody">
   ${P.map((p,i)=>`<tr><td>${i+1}</td>
-   <td>${editSpec?`<input data-p="desc" value="${esc(p.desc)}" placeholder="Part description">`:esc(p.desc)}</td>
+   <td>${editSpec?`<input data-p="desc" value="${esc(p.desc)}" placeholder="Part description">`:esc(p.desc)}${(p.batch||1)>1?` <span class="addl" title="Requested during repair${p.reqAt?" on "+fmtDT(p.reqAt):""}">Add'l</span>`:""}</td>
    <td class="num">${editSpec?`<input data-p="qty" type="number" min="0" step="any" value="${esc(p.qty)}" style="width:80px">`:esc(p.qty)}</td>
    <td>${editSpec?`<input data-p="unit" value="${esc(p.unit)}" style="width:80px">`:esc(p.unit)}</td>
-   <td class="num">${editWH?`<input data-p="issued" type="number" min="0" step="any" value="${esc(p.issued||"")}" style="width:80px">`:esc(p.issued||0)}</td>
-   <td>${editWH?`<input data-p="slip" value="${esc(p.slip||"")}" style="width:130px">`:esc(p.slip||"")}</td>
-   <td>${editWH||editSpec?`<input data-p="remarks" value="${esc(p.remarks||"")}">`:esc(p.remarks||"")}</td>
+   <td class="num">${editWH&&(p.batch||1)===curB?`<input data-p="issued" type="number" min="0" step="any" value="${esc(p.issued||"")}" style="width:80px">`:esc(p.issued||0)}</td>
+   <td>${editWH&&(p.batch||1)===curB?`<input data-p="slip" value="${esc(p.slip||"")}" style="width:130px">`:esc(p.slip||"")}</td>
+   <td>${(editWH&&(p.batch||1)===curB)||editSpec?`<input data-p="remarks" value="${esc(p.remarks||"")}">`:esc(p.remarks||"")}</td>
    ${editSpec?`<td><button class="btn d" data-act="rmPart" data-arg="${i}" aria-label="Remove">×</button></td>`:""}</tr>`).join("")}
   </tbody></table></div>${editSpec?`<button class="btn" data-act="addPart" style="margin-top:8px">+ Add part</button>`:""}
-  ${j.issuedBy?`<p class="sm mut">Last issued by ${esc(j.issuedBy)}${j.issuedAt?" on "+fmtDT(j.issuedAt):""}</p>`:""}</div>`;
+  ${j.issuedBy?`<p class="sm mut">Last issued by ${esc(j.issuedBy)}${j.issuedAt?" on "+fmtDT(j.issuedAt):""}</p>`:""}
+  ${editWH&&curB>1?`<p class="sm"><b>Additional parts request:</b> only the lines marked Add'l are open for issuance.</p>`:""}
+  ${me.role==="MGR"&&j.status==="IN_REPAIR"?(addlMode===j.id?addlEditor(j):`<button class="btn" data-act="reqParts" style="margin-top:8px">+ Request additional parts</button>`):""}</div>`;
 }
-function readParts(j){const rows=[...document.querySelectorAll("#ptBody tr")];return rows.map((r,i)=>{const o={...(j.parts[i]||{desc:"",qty:1,unit:"pc",issued:0,slip:"",remarks:""})};r.querySelectorAll("[data-p]").forEach(inp=>{o[inp.dataset.p]=inp.type==="number"?Number(inp.value||0):inp.value.trim()});return o})}
+function addlEditor(j){
+  const R=addlDraft&&addlDraft.jobId===j.id?addlDraft.rows:[{desc:"",qty:1,unit:"pc",remarks:""}];
+  return `<div class="act" style="margin-top:12px"><h3>Additional parts needed during repair</h3>
+  <div class="scroll"><table><thead><tr><th>#</th><th>Part / material needed</th><th class="num">Qty</th><th>Unit</th><th>Remarks</th><th></th></tr></thead><tbody id="ptNew">
+  ${R.map((p,i)=>`<tr><td>${i+1}</td><td><input data-n="desc" value="${esc(p.desc)}" placeholder="Part description"></td><td class="num"><input data-n="qty" type="number" min="0" step="any" value="${esc(p.qty)}" style="width:80px"></td><td><input data-n="unit" value="${esc(p.unit)}" style="width:80px"></td><td><input data-n="remarks" value="${esc(p.remarks||"")}" placeholder="e.g. found worn during repair"></td><td><button class="btn d" data-act="rmNew" data-arg="${i}" aria-label="Remove">×</button></td></tr>`).join("")}
+  </tbody></table></div>
+  <div class="row" style="margin-top:8px"><button class="btn" data-act="addNew">+ Add line</button><span style="flex:1"></span><button class="btn" data-act="cancelAddl">Cancel</button><button class="btn p" data-act="sendAddl">Send additional parts to warehouse</button></div></div>`;
+}
+function readNew(){return[...document.querySelectorAll("#ptNew tr")].map(r=>{const o={desc:"",qty:1,unit:"pc",remarks:""};r.querySelectorAll("[data-n]").forEach(inp=>{o[inp.dataset.n]=inp.type==="number"?Number(inp.value||0):inp.value.trim()});return o})}
+function readParts(j){const base=curParts(j);const rows=[...document.querySelectorAll("#ptBody tr")];return rows.map((r,i)=>{const o={...(base[i]||{desc:"",qty:1,unit:"pc",issued:0,slip:"",remarks:""})};r.querySelectorAll("[data-p]").forEach(inp=>{o[inp.dataset.p]=inp.type==="number"?Number(inp.value||0):inp.value.trim()});return o})}
 function vTimeline(j){
   const first=j.log[0]?.at;
   const items=j.log.map((l,i)=>`<li><div class="sm"><b>${fmtDT(l.at)}</b><div class="mut">${esc(ROLES[l.role]||"")}</div></div><div><b>${esc(ACTION_LABEL[l.action]||l.action)}</b> by ${esc(l.by)}${l.to&&l.from!==l.to?` <span class="sm mut">→ ${esc(ST[l.to]?.t||l.to)}</span>`:""}${l.note?`<div class="sm">“${esc(l.note)}”</div>`:""}</div><div class="dur">${i?"+"+dur(l.at-j.log[i-1].at):"start"}</div></li>`).join("");
@@ -523,8 +562,10 @@ function actionPanel(j){
   }
   if(r==="SPEC"){
     if(s==="REQUESTED"||s==="RETURNED"){h=s==="RETURNED"?"Returned by the Manager — revise the Job Order and resubmit":"Create the Job Order from this request";b=`<button class="btn p" data-act="createJO">${s==="RETURNED"?"Resubmit Job Order":"Create Job Order"}</button>`;if(dtab!=="jo")b+=`<button class="btn" data-dtab="jo">Open Job Order form</button>`}
+  }
+  if(r==="MGR"){
     if(s==="APPROVED"){h="Approved — input the parts the motorpool personnel need";b=`<button class="btn p" data-act="submitParts">Send parts list to warehouse</button><button class="btn" data-act="noParts">No parts needed — start repair</button>`;if(dtab!=="parts")b+=`<button class="btn" data-dtab="parts">Open parts list</button>`}
-    if(s==="IN_REPAIR"){h="Motorpool personnel are working — mark complete when they report it done";b=`<button class="btn p" data-act="complete">Mark job completed</button>`;if(dtab!=="jo")b+=`<button class="btn" data-dtab="jo">Open Job Order to fill work done</button>`}
+    if(s==="IN_REPAIR"){h="Motorpool personnel are working — input the work done and mark complete when they report it done";b=`<button class="btn p" data-act="complete">Mark job completed</button><button class="btn" data-act="reqParts">Request additional parts</button>`;if(dtab!=="jo")b+=`<button class="btn" data-dtab="jo">Open Job Order to fill work done</button>`}
   }
   if(r==="MGR"&&s==="JO_CREATED"){h="Job Order is waiting for your approval";b=`<button class="btn p" data-act="approve">Approve Job Order</button><button class="btn d" data-act="returnJO">Return for revision</button>`;if(dtab!=="jo")b+=`<button class="btn" data-dtab="jo">Review Job Order</button>`}
   if(r==="WH"&&s==="FOR_ISSUANCE"){h="Input the parts issued for this Job Order";b=`<button class="btn p" data-act="issue">Parts issued — release to repair</button><button class="btn" data-act="partial">Save partial issuance</button>`;if(dtab!=="parts")b+=`<button class="btn" data-dtab="parts">Open parts list</button>`}
@@ -543,12 +584,12 @@ function addLog(j,action,to,note=""){j.log.push({at:Date.now(),by:me.name,byId:m
 /* ===================== ROLE PERMISSIONS ===================== */
 /* Each action belongs to one role only, and only at its own step of the flow. */
 const PERM={submitReq:["REQ"],saveReq:["REQ"],cancelReq:["REQ"],confirm:["REQ"],reopen:["REQ"],
-  createJO:["SPEC"],submitParts:["SPEC"],noParts:["SPEC"],addPart:["SPEC"],rmPart:["SPEC"],complete:["SPEC"],
+  createJO:["SPEC"],reqParts:["MGR"],addNew:["MGR"],rmNew:["MGR"],sendAddl:["MGR"],cancelAddl:["MGR"],submitParts:["MGR"],noParts:["MGR"],addPart:["MGR"],rmPart:["MGR"],complete:["MGR"],
   approve:["MGR"],returnJO:["MGR"],issue:["WH"],partial:["WH"],
   editUser:["MGR"],saveUser:["MGR"],delUser:["MGR"],delUserOk:["MGR"],saveSet:["MGR"],backup:["MGR"],clearSample:["MGR"],clearOk:["MGR"],
   addBU:["MGR"],saveBU:["MGR"],renameBU:["MGR"],saveRename:["MGR"],delBU:["MGR"]};
 const STEP={saveReq:["REQUESTED"],cancelReq:["REQUESTED"],confirm:["COMPLETED"],reopen:["COMPLETED"],
-  createJO:["REQUESTED","RETURNED"],submitParts:["APPROVED"],noParts:["APPROVED"],addPart:["APPROVED"],rmPart:["APPROVED"],complete:["IN_REPAIR"],
+  createJO:["REQUESTED","RETURNED"],reqParts:["IN_REPAIR"],addNew:["IN_REPAIR"],rmNew:["IN_REPAIR"],sendAddl:["IN_REPAIR"],cancelAddl:["IN_REPAIR"],submitParts:["APPROVED"],noParts:["APPROVED"],addPart:["APPROVED"],rmPart:["APPROVED"],complete:["IN_REPAIR"],
   approve:["JO_CREATED"],returnJO:["JO_CREATED"],issue:["FOR_ISSUANCE"],partial:["FOR_ISSUANCE"]};
 function allowed(a,j){
   if(PERM[a]&&!PERM[a].includes(me.role))return false;
@@ -611,20 +652,31 @@ async function doAct(a,arg){
   }
   if(a==="approve"){j.joApprovedBy=me.name;addLog(j,"APPROVE","APPROVED");await Store.saveJob(j);toast("Job Order approved.");return render()}
   if(a==="returnJO")return ask("Return Job Order","What needs to be revised?",true,async n=>{addLog(j,"RETURN","RETURNED",n);await Store.saveJob(j);render()});
-  if(a==="addPart"||a==="rmPart"){if(dtab==="parts"&&document.getElementById("ptBody"))j.parts=readParts(j);if(a==="addPart")j.parts.push({desc:"",qty:1,unit:"pc",issued:0,slip:"",remarks:""});else j.parts.splice(Number(arg),1);return render()}
+  if(a==="reqParts"){addlMode=j.id;if(!addlDraft||addlDraft.jobId!==j.id)addlDraft={jobId:j.id,rows:[{desc:"",qty:1,unit:"pc",remarks:""}]};dtab="parts";render();const f=document.querySelector('#ptNew [data-n="desc"]');if(f)f.focus();return}
+  if(a==="addNew"||a==="rmNew"){const rows=document.getElementById("ptNew")?readNew():(addlDraft?.rows||[]);if(a==="addNew")rows.push({desc:"",qty:1,unit:"pc",remarks:""});else rows.splice(Number(arg),1);addlDraft={jobId:j.id,rows};return render()}
+  if(a==="cancelAddl"){addlMode=null;addlDraft=null;return render()}
+  if(a==="sendAddl"){
+    const rows=readNew().filter(p=>p.desc);if(!rows.length)return toast("Enter at least one additional part.");
+    const batch=(j.partsBatch||1)+1,now=Date.now();
+    j.parts=[...(j.parts||[]),...rows.map(p=>({desc:p.desc,qty:p.qty||1,unit:p.unit||"pc",issued:0,slip:"",remarks:p.remarks||"",batch,reqAt:now}))];j.partsBatch=batch;
+    addLog(j,"ADDPARTS","FOR_ISSUANCE",rows.map(p=>`${p.desc} ×${p.qty||1} ${p.unit||"pc"}`).join("; "));await Store.saveJob(j);
+    addlMode=null;addlDraft=null;toast("Additional parts sent to the warehouse.");return render();
+  }
+  if(a==="addPart"||a==="rmPart"){const rows=(dtab==="parts"&&document.getElementById("ptBody"))?readParts(j):curParts(j).map(p=>({...p}));if(a==="addPart")rows.push({desc:"",qty:1,unit:"pc",issued:0,slip:"",remarks:""});else rows.splice(Number(arg),1);partsDraft={jobId:j.id,status:j.status,rows};return render()}
   if(a==="submitParts"){
     if(dtab!=="parts"){dtab="parts";render();return toast("Enter the parts, then press the button again.")}
     j.parts=readParts(j).filter(p=>p.desc);if(!j.parts.length)return toast("Add at least one part, or choose No parts needed.");
-    addLog(j,"PARTS","FOR_ISSUANCE",j.parts.map(p=>`${p.desc} ×${p.qty} ${p.unit}`).join("; "));await Store.saveJob(j);toast("Parts list sent to the warehouse.");return render();
+    addLog(j,"PARTS","FOR_ISSUANCE",j.parts.map(p=>`${p.desc} ×${p.qty} ${p.unit}`).join("; "));await Store.saveJob(j);partsDraft=null;toast("Parts list sent to the warehouse.");return render();
   }
-  if(a==="noParts"){j.parts=[];addLog(j,"NOPARTS","IN_REPAIR");await Store.saveJob(j);return render()}
+  if(a==="noParts"){j.parts=[];addLog(j,"NOPARTS","IN_REPAIR");await Store.saveJob(j);partsDraft=null;return render()}
   if(a==="issue"||a==="partial"){
     if(dtab!=="parts"){dtab="parts";render();return toast("Enter the quantities issued, then press the button again.")}
     j.parts=readParts(j);j.issuedBy=me.name;j.issuedAt=Date.now();
-    const note=j.parts.map(p=>`${p.desc}: ${p.issued||0}/${p.qty}${p.slip?" ("+p.slip+")":""}`).join("; ");
-    if(a==="issue"){if(j.parts.some(p=>!p.issued))return ask("Some parts show zero issued","Remark (e.g. out of stock, to follow)",true,async n=>{addLog(j,"ISSUE","IN_REPAIR",note+" — "+n);await Store.saveJob(j);render()});addLog(j,"ISSUE","IN_REPAIR",note)}
+    const curB=j.partsBatch||1,batchRows=j.parts.filter(p=>(p.batch||1)===curB);
+    const note=(curB>1?"Additional: ":"")+batchRows.map(p=>`${p.desc}: ${p.issued||0}/${p.qty}${p.slip?" ("+p.slip+")":""}`).join("; ");
+    if(a==="issue"){if(batchRows.some(p=>!p.issued))return ask("Some parts show zero issued","Remark (e.g. out of stock, to follow)",true,async n=>{addLog(j,"ISSUE","IN_REPAIR",note+" — "+n);await Store.saveJob(j);render()});addLog(j,"ISSUE","IN_REPAIR",note)}
     else addLog(j,"PARTIAL",null,note);
-    await Store.saveJob(j);toast(a==="issue"?"Parts issued; job released to repair.":"Partial issuance saved.");return render();
+    await Store.saveJob(j);partsDraft=null;toast(a==="issue"?"Parts issued; job released to repair.":"Partial issuance saved.");return render();
   }
   if(a==="complete"){
     if(dtab!=="jo"){dtab="jo";render();return toast("Fill in Details of Work Done, then press the button again.")}
