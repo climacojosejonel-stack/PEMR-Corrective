@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -135,6 +135,7 @@ main{max-width:1280px;margin:0 auto;padding:18px max(3vw,14px) 60px}
 .phs img{width:100%;height:130px;object-fit:cover;display:block;cursor:zoom-in}
 .phs figcaption{font-size:12px;padding:6px 8px;color:var(--mut)}
 .parts input{padding:6px 8px}
+.linked{margin:10px 0;padding:10px 12px}.linked .lk{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 10px;text-decoration:none;color:var(--ink);font-size:13px}.linked .lk.on{border-color:var(--m2);box-shadow:0 0 0 1px var(--m2)}
 .addl{display:inline-block;font-size:11px;font-weight:700;color:#6b3fa0;border:1px solid #6b3fa0;border-radius:8px;padding:0 6px;margin-left:4px}
 .bar{display:grid;grid-template-columns:120px minmax(0,1fr) 46px;gap:8px;align-items:center;margin:5px 0;font-size:13px}
 .bar i{display:block;height:14px;background:var(--m);border-radius:3px}
@@ -191,7 +192,7 @@ const ST = Object.fromEntries(STAGES.map((s,i)=>[s.k,{...s,i}]));
 const COLORS = {REQUESTED:"#8a5a00",JO_CREATED:"#7A1F2B",RETURNED:"#a3242f",APPROVED:"#2d5f8a",FOR_ISSUANCE:"#6b3fa0",IN_REPAIR:"#b25f00",COMPLETED:"#1f7a4d",CLOSED:"#555",CANCELLED:"#999"};
 const SECTIONS = ["Underchassis","Overhauling","Auto-Electrical","Welding / Machining","Painting","Aircon","Tire","Logistics","External Provider"];
 const PERSONNEL = ["Joenito Jacob","Jae Vonne Erodias","Roberto Cruz Jr","Rommil Balijado","Robert Benitez","Ric Lawrence Alday","Aljohn Valderama","Daniel Vizconde","Ian Bautista","Bryan Sarmiento","Ferdinand Atayde","Lowe Remegio","Ruffy Maninding","John Francis Celosa","Aldrin Butuhan","Jerome Jose","Rex Naelgaz","Jeboy Erbite","Marlon Santos","Arturo Jacinto","Geram Rivera","Daniel Bernardo","Lord Bryan Solitario","Gerrymy Tantengco","Edver Montaya","Gary Caparas","Luisito Dela Cruz","Albert John Dayao","Dominador Esquivel","Lorenzo Espiritu","Christian Dela Cruz","Rodel Veralde"];
-const ACTION_LABEL = {REQUEST:"Repair request submitted",EDIT_REQ:"Request edited",CANCEL:"Request cancelled",JO:"Job Order created",RESUBMIT:"Job Order resubmitted",APPROVE:"Job Order approved",RETURN:"Job Order returned",PARTS:"Parts needed entered",ADDPARTS:"Additional parts requested",NOPARTS:"No parts needed — repair started",ISSUE:"Parts issued",PARTIAL:"Partial issuance saved",COMPLETE:"Job marked completed",CONFIRM:"Job done confirmed",REOPEN:"Reopened by requester",PHOTO:"Photo uploaded",NOTE:"Remark added"};
+const ACTION_LABEL = {REQUEST:"Repair request submitted",EDIT_REQ:"Request edited",CANCEL:"Request cancelled",JO:"Job Order created",RESUBMIT:"Job Order resubmitted",APPROVE:"Job Order approved",RETURN:"Job Order returned",LINK:"Additional Job Order opened from this request",PARTS:"Parts needed entered",ADDPARTS:"Additional parts requested",NOPARTS:"No parts needed — repair started",ISSUE:"Parts issued",PARTIAL:"Partial issuance saved",COMPLETE:"Job marked completed",CONFIRM:"Job done confirmed",REOPEN:"Reopened by requester",PHOTO:"Photo uploaded",NOTE:"Remark added"};
 
 /* ===================== HELPERS ===================== */
 const $ = s=>document.querySelector(s);
@@ -380,7 +381,7 @@ function vDash(){
   const tats=J.filter(j=>j.status==="CLOSED").map(j=>lastAt(j,"CONFIRM")-firstAt(j,"REQUEST")).filter(x=>x>0);
   const avg=tats.length?tats.reduce((a,b)=>a+b,0)/tats.length:null;
   const flow=STAGES.filter(s=>s.k!=="CANCELLED").map((s,i)=>`<button class="st ${s.o===me.role?"mine":""}" data-flow="${s.k}"><span class="k">${s.o?esc(ROLES[s.o].split(" ").pop()):"End"}</span><div class="n">${cnt(s.k)}</div><div class="t">${esc(s.t)}</div><div class="o">${esc(s.d)}</div></button>`).join("");
-  const acts=J.flatMap(j=>j.log.map(l=>({...l,j}))).sort((a,b)=>b.at-a.at).slice(0,12);
+  const acts=J.flatMap(j=>j.log.filter(l=>!l.linked).map(l=>({...l,j}))).sort((a,b)=>b.at-a.at).slice(0,12);
   return `
   <div class="row" style="justify-content:space-between;margin-bottom:12px"><h1 class="h2" style="margin:0">${mine.length?`${mine.length} job${mine.length>1?"s":""} waiting for you`:"Nothing waiting for you"}</h1>
   ${me.role==="REQ"?`<button class="btn p" data-tab="new">+ New repair request</button>`:""}</div>
@@ -401,7 +402,7 @@ const firstAt=(j,a)=>(j.log.find(l=>l.action===a)||{}).at;
 const lastAt=(j,a)=>{const l=[...j.log].reverse().find(l=>l.action===a);return l?l.at:undefined};
 function jobTable(list,empty){
   if(!list.length)return `<p class="mut">${empty}</p>`;
-  return `<div class="scroll"><table class="stack"><thead><tr><th>Ref / JO</th><th>Equipment</th><th>BU</th><th>Status</th><th>Since</th></tr></thead><tbody>${list.sort((a,b)=>(b.log.at(-1)?.at||0)-(a.log.at(-1)?.at||0)).map(j=>`<tr><td><a href="#" data-open="${esc(j.id)}">${esc(j.bu)} REF ${esc(j.refNo)}</a>${j.joNo?`<div class="sm mut">${esc(j.joNo)}</div>`:""}</td><td>${esc(j.equipment)}</td><td>${esc(j.bu)}</td><td>${stagePill(j.status)}</td><td class="sm">${dur(Date.now()-(j.log.at(-1)?.at||Date.now()))} ago</td></tr>`).join("")}</tbody></table></div>`;
+  return `<div class="scroll"><table class="stack"><thead><tr><th>Ref / JO</th><th>Equipment</th><th>BU</th><th>Status</th><th>Since</th></tr></thead><tbody>${list.sort((a,b)=>(b.log.at(-1)?.at||0)-(a.log.at(-1)?.at||0)).map(j=>`<tr><td><a href="#" data-open="${esc(j.id)}">${esc(j.bu)} REF ${esc(j.refNo)}</a>${j.groupId?` <span class="addl" title="Separate Job Orders for this request">JO ${j.groupNo||1}</span>`:""}${j.joNo||j.section?`<div class="sm mut">${esc([j.joNo,j.section].filter(Boolean).join(" · "))}</div>`:""}</td><td>${esc(j.equipment)}</td><td>${esc(j.bu)}</td><td>${stagePill(j.status)}</td><td class="sm">${dur(Date.now()-(j.log.at(-1)?.at||Date.now()))} ago</td></tr>`).join("")}</tbody></table></div>`;
 }
 
 /* ===================== LIST ===================== */
@@ -493,7 +494,7 @@ function vNew(){
 /* ===================== JOB DETAIL ===================== */
 function vJob(){
   const j=S.jobs.find(x=>x.id===openId);if(!j)return`<p>Record not found.</p>`;
-  const photos=S.photos.filter(p=>p.jobId===j.id);
+  const photos=S.photos.filter(p=>p.jobId===j.id||(j.groupId&&p.jobId===j.groupId&&j.groupId!==j.id&&p.stage==="REQUESTED"));
   const tabs=[["rrf","Repair Request F-MT-2.8"],["jo","Job Order F-MT-2.2"],["parts","Parts"],["photos",`Photos (${photos.length})`],["time","Timeline"]];
   let body="";
   if(dtab==="rrf")body=rrfForm(j,canEditReq(j));
@@ -502,10 +503,15 @@ function vJob(){
   else if(dtab==="photos")body=`<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px"><b>Proof of transaction photos</b>${canUpload(j)?`<label class="btn g">Upload photo<input type="file" accept="image/*" multiple class="hide" id="upPh"></label>`:`<span class="sm mut">Upload is open to the user handling the current step</span>`}</div><div class="phs">${photos.map(p=>`<figure><img src="${p.data}" alt=""><figcaption>${esc(ST[p.stage]?.t||p.stage)} · ${esc(p.by)}<br>${fmtDT(p.at)}${p.caption?"<br>"+esc(p.caption):""}</figcaption></figure>`).join("")||'<p class="mut">No photos yet.</p>'}</div></div>`;
   else body=vTimeline(j);
   return `<div class="row" style="justify-content:space-between"><div><a href="#" data-tab="list" class="sm">← All records</a><h1 class="h2" style="margin:4px 0 0">${esc(j.equipment)} <span class="mut" style="font-weight:400">· ${esc(j.bu)} REF ${esc(j.refNo)}${j.joNo?" · "+esc(j.joNo):""}</span></h1></div><div>${stagePill(j.status)}</div></div>
+  ${linkedStrip(j)}
   ${actionPanel(j)}
   <div class="dtabs">${tabs.map(([k,t])=>`<button data-dtab="${k}" class="${dtab===k?"on":""}">${t}</button>`).join("")}
    ${dtab==="rrf"||dtab==="jo"?`<button data-act="print" data-arg="${dtab}" style="margin-left:auto">Print this form</button>`:""}</div>
   ${body}`;
+}
+function linkedStrip(j){
+  const G=groupOf(j);if(G.length<2)return"";
+  return `<div class="card linked"><div class="sm" style="margin-bottom:6px"><b>${esc(j.bu)} REF ${esc(j.refNo)}</b> has ${G.length} Job Orders — one per section</div><div class="row">${G.map(x=>`<a href="#" data-open="${esc(x.id)}" class="lk${x.id===j.id?" on":""}"><b>JO ${x.groupNo||1}</b> · ${esc(x.joNo||"not yet created")} · ${esc(x.section||"section not set")} ${stagePill(x.status)}</a>`).join("")}</div></div>`;
 }
 const canEditReq=j=>me.role==="REQ"&&j.bu===me.bu&&j.status==="REQUESTED";
 function joEditSet(j){
@@ -569,7 +575,7 @@ function actionPanel(j){
   }
   if(r==="MGR"&&s==="JO_CREATED"){h="Job Order is waiting for your approval";b=`<button class="btn p" data-act="approve">Approve Job Order</button><button class="btn d" data-act="returnJO">Return for revision</button>`;if(dtab!=="jo")b+=`<button class="btn" data-dtab="jo">Review Job Order</button>`}
   if(r==="WH"&&s==="FOR_ISSUANCE"){h="Input the parts issued for this Job Order";b=`<button class="btn p" data-act="issue">Parts issued — release to repair</button><button class="btn" data-act="partial">Save partial issuance</button>`;if(dtab!=="parts")b+=`<button class="btn" data-dtab="parts">Open parts list</button>`}
-  const common=`<button class="btn" data-act="note">Add remark</button>`;
+  const common=(r==="SPEC"&&s!=="CANCELLED"?`<button class="btn" data-act="addJO" title="Open a separate Job Order for another motorpool section">+ Job Order for another section</button>`:"")+`<button class="btn" data-act="note">Add remark</button>`;
   if(!h)return `<div class="row" style="margin:10px 0"><span class="mut sm">${ST[s].o?`Waiting for: ${esc(ROLES[ST[s].o])} — ${esc(ST[s].d)}`:esc(ST[s].d)}</span><span style="flex:1"></span>${common}</div>`;
   return `<div class="act" style="margin-top:12px"><h3>${esc(h)}</h3><div class="row">${b}${common}</div></div>`;
 }
@@ -584,12 +590,12 @@ function addLog(j,action,to,note=""){j.log.push({at:Date.now(),by:me.name,byId:m
 /* ===================== ROLE PERMISSIONS ===================== */
 /* Each action belongs to one role only, and only at its own step of the flow. */
 const PERM={submitReq:["REQ"],saveReq:["REQ"],cancelReq:["REQ"],confirm:["REQ"],reopen:["REQ"],
-  createJO:["SPEC"],reqParts:["MGR"],addNew:["MGR"],rmNew:["MGR"],sendAddl:["MGR"],cancelAddl:["MGR"],submitParts:["MGR"],noParts:["MGR"],addPart:["MGR"],rmPart:["MGR"],complete:["MGR"],
+  createJO:["SPEC"],addJO:["SPEC"],reqParts:["MGR"],addNew:["MGR"],rmNew:["MGR"],sendAddl:["MGR"],cancelAddl:["MGR"],submitParts:["MGR"],noParts:["MGR"],addPart:["MGR"],rmPart:["MGR"],complete:["MGR"],
   approve:["MGR"],returnJO:["MGR"],issue:["WH"],partial:["WH"],
-  editUser:["MGR"],saveUser:["MGR"],delUser:["MGR"],delUserOk:["MGR"],saveSet:["MGR"],backup:["MGR"],clearSample:["MGR"],clearOk:["MGR"],
+  editUser:["MGR"],saveUser:["MGR"],delUser:["MGR"],delUserOk:["MGR"],saveSet:["MGR"],backup:["MGR"],resetAll:["MGR"],resetOk:["MGR"],clearSample:["MGR"],clearOk:["MGR"],
   addBU:["MGR"],saveBU:["MGR"],renameBU:["MGR"],saveRename:["MGR"],delBU:["MGR"]};
 const STEP={saveReq:["REQUESTED"],cancelReq:["REQUESTED"],confirm:["COMPLETED"],reopen:["COMPLETED"],
-  createJO:["REQUESTED","RETURNED"],reqParts:["IN_REPAIR"],addNew:["IN_REPAIR"],rmNew:["IN_REPAIR"],sendAddl:["IN_REPAIR"],cancelAddl:["IN_REPAIR"],submitParts:["APPROVED"],noParts:["APPROVED"],addPart:["APPROVED"],rmPart:["APPROVED"],complete:["IN_REPAIR"],
+  createJO:["REQUESTED","RETURNED"],addJO:["REQUESTED","JO_CREATED","RETURNED","APPROVED","FOR_ISSUANCE","IN_REPAIR","COMPLETED","CLOSED"],reqParts:["IN_REPAIR"],addNew:["IN_REPAIR"],rmNew:["IN_REPAIR"],sendAddl:["IN_REPAIR"],cancelAddl:["IN_REPAIR"],submitParts:["APPROVED"],noParts:["APPROVED"],addPart:["APPROVED"],rmPart:["APPROVED"],complete:["IN_REPAIR"],
   approve:["JO_CREATED"],returnJO:["JO_CREATED"],issue:["FOR_ISSUANCE"],partial:["FOR_ISSUANCE"]};
 function allowed(a,j){
   if(PERM[a]&&!PERM[a].includes(me.role))return false;
@@ -601,7 +607,7 @@ const canUpload=j=>j&&isMine(j);
 /* ===================== NOTIFICATIONS ===================== */
 const fromOther=l=>l.byId?l.byId!==me.id:l.by!==me.name;
 const ntext=l=>`${l.by} — ${ACTION_LABEL[l.action]||l.action}: ${l.j.equipment} (${l.j.bu} REF ${l.j.refNo}${l.j.joNo?", "+l.j.joNo:""})`;
-function notifs(){return myJobs().flatMap(j=>j.log.map(l=>({...l,j}))).filter(fromOther).sort((a,b)=>b.at-a.at).slice(0,150)}
+function notifs(){return myJobs().flatMap(j=>j.log.filter(l=>!l.linked).map(l=>({...l,j}))).filter(fromOther).sort((a,b)=>b.at-a.at).slice(0,150)}
 const unreadN=()=>notifs().filter(l=>l.at>(me.lastRead||0)).length;
 let known=null;
 function checkNew(){
@@ -619,6 +625,8 @@ function bellPanel(){
   <div class="feed">${N.map(l=>`<div style="${l.at>lr?"font-weight:700":""}"><time>${fmtDT(l.at)}${l.at>lr?' · <span style="color:var(--m2)">new</span>':""}${isMine(l.j)&&l.j.log.at(-1).at===l.at?' · <span class="pill" style="color:var(--warn)">your action</span>':""}</time><a href="#" data-open="${esc(l.j.id)}">${esc(ntext(l))}</a>${l.note?`<div class="sm mut" style="font-weight:400">“${esc(l.note)}”</div>`:""}</div>`).join("")||'<p class="mut">No updates yet.</p>'}</div>`);
 }
 const cur=()=>S.jobs.find(x=>x.id===openId);
+const gid=j=>j.groupId||j.id;
+const groupOf=j=>S.jobs.filter(x=>gid(x)===gid(j)).sort((a,b)=>(a.groupNo||1)-(b.groupNo||1));
 
 async function doAct(a,arg){
   const j=cur();
@@ -649,6 +657,16 @@ async function doAct(a,arg){
     Object.assign(j,{equipmentId:val("jEqId"),joDate:fromDateInput(val("jDate")),section:val("jSec"),inspectedBy:val("jInsp"),initialDiagnosis:val("jDiag"),repairType:(document.querySelector('input[name="jType"]:checked')||{}).value||"in-house",dateStarted:val("jStart")?new Date(val("jStart")).getTime():Date.now(),joPreparedBy:me.name});
     if(!j.joNo){j.joNo=S.settings.joPrefix+" "+String(S.settings.nextJO).padStart(6,"0");S.settings.nextJO++;await Store.saveSettings()}
     addLog(j,resub?"RESUBMIT":"JO","JO_CREATED");await Store.saveJob(j);toast(`${j.joNo} sent to the Maintenance Manager.`);return render();
+  }
+  if(a==="addJO"){
+    const root=S.jobs.find(x=>x.id===gid(j))||j;
+    if(!root.groupId){root.groupId=root.id;root.groupNo=1;await Store.saveJob(root)}
+    const n=Math.max(...groupOf(root).map(x=>x.groupNo||1))+1;
+    const req=root.log.find(l=>l.action==="REQUEST")||{at:root.dateRequested||Date.now(),by:root.preparedBy||"",role:"REQ",action:"REQUEST",from:null,to:"REQUESTED"};
+    const nj={id:uid(),groupId:root.id,groupNo:n,refNo:root.refNo,bu:root.bu,projectName:root.projectName,dateRequested:root.dateRequested,equipment:root.equipment,operator:root.operator,
+      requestItems:root.requestItems,notes:root.notes,preparedBy:root.preparedBy,approvedBySite:root.approvedBySite,photosN:0,parts:[],status:"REQUESTED",
+      log:[{...req,linked:true},{at:Date.now(),by:me.name,byId:me.id,role:me.role,action:"LINK",from:"REQUESTED",to:"REQUESTED",note:`Job Order ${n} for ${root.bu} REF ${root.refNo}`}]};
+    await Store.saveJob(nj);openId=nj.id;dtab="jo";toast(`Job Order ${n} opened for REF ${root.refNo}. Choose its section, fill in the diagnosis, then press Create Job Order.`);return render();
   }
   if(a==="approve"){j.joApprovedBy=me.name;addLog(j,"APPROVE","APPROVED");await Store.saveJob(j);toast("Job Order approved.");return render()}
   if(a==="returnJO")return ask("Return Job Order","What needs to be revised?",true,async n=>{addLog(j,"RETURN","RETURNED",n);await Store.saveJob(j);render()});
@@ -739,7 +757,7 @@ function runReport(){
   const R=range($("#rType").value,$("#rDate").value||toDateInput());
   const bu=$("#rBU")?.value||"";
   let J=myJobs();if(bu)J=J.filter(j=>j.bu===bu);
-  const ev=J.flatMap(j=>j.log.map(l=>({...l,j}))).filter(l=>l.at>=R.a&&l.at<R.b).sort((x,y)=>x.at-y.at);
+  const ev=J.flatMap(j=>j.log.filter(l=>!l.linked).map(l=>({...l,j}))).filter(l=>l.at>=R.a&&l.at<R.b).sort((x,y)=>x.at-y.at);
   const c=k=>ev.filter(l=>l.action===k).length;
   const backlog=J.filter(j=>firstAt(j,"REQUEST")<R.b&&!(["CLOSED","CANCELLED"].includes(j.status)&&j.log.at(-1).at<R.b)).length;
   const closed=J.filter(j=>{const t=lastAt(j,"CONFIRM");return t>=R.a&&t<R.b});
@@ -775,7 +793,7 @@ function repCSV(){if(!lastRep)return"";const q=v=>`"${String(v??"").replace(/"/g
 
 /* ===================== GLOBAL LOG ===================== */
 function vLog(){
-  const ev=myJobs().flatMap(j=>j.log.map(l=>({...l,j}))).sort((a,b)=>b.at-a.at).slice(0,400);
+  const ev=myJobs().flatMap(j=>j.log.filter(l=>!l.linked).map(l=>({...l,j}))).sort((a,b)=>b.at-a.at).slice(0,400);
   return `<div class="card"><h1 class="h2">Activity log</h1><p class="mut sm" style="margin-top:-6px">Every entry is time-stamped with the user who made it. Latest 400 shown; use Summaries for any period.</p><div class="scroll"><table class="stack"><thead><tr><th>Date &amp; time</th><th>User</th><th>Activity</th><th>Unit</th><th>Status change</th><th>Remarks</th></tr></thead><tbody>${ev.map(l=>`<tr><td class="sm">${fmtDT(l.at)}</td><td>${esc(l.by)}<div class="sm mut">${esc(ROLES[l.role]||"")}</div></td><td>${esc(ACTION_LABEL[l.action]||l.action)}</td><td><a href="#" data-open="${esc(l.j.id)}">${esc(l.j.equipment)}</a><div class="sm mut">${esc(l.j.bu)} REF ${esc(l.j.refNo)}</div></td><td class="sm">${l.to&&l.from!==l.to?esc(ST[l.from]?.t||"—")+" → "+esc(ST[l.to]?.t):""}</td><td class="sm">${esc(l.note||"")}</td></tr>`).join("")}</tbody></table></div></div>`;
 }
 
@@ -796,6 +814,7 @@ function vSettings(){
    <div class="card"><h2 class="h2">Data</h2><p class="sm">Storage: <b>${Store.mode==="local"?"Demo — this browser only":"Firebase (shared)"}</b>. Records: ${S.jobs.length} · Photos: ${S.photos.length}</p>
     <div class="row"><button class="btn" data-act="backup">Download backup (JSON)</button><label class="btn">Restore backup<input type="file" id="restore" accept=".json" class="hide"></label></div>
     ${S.settings.sample?`<button class="btn d" data-act="clearSample" style="margin-top:10px">Remove sample records</button>`:""}
+    <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><b class="sm">Start fresh</b><p class="sm mut" style="margin:4px 0 8px">Deletes every request, Job Order and photo, and restarts REF and Job Order numbering. Users, passwords and business units stay.</p><button class="btn d" data-act="resetAll">Reset all transactions</button></div>
     <p class="sm mut">To go live for all users, paste the Firebase config at the top of the file (FIREBASE_CONFIG) and deploy to GitHub Pages.</p></div>
   </div>`;
 }
@@ -820,6 +839,20 @@ async function settingsAct(a,arg){
     closeModal();toast(`Renamed to ${nb}.`);return render()}
   if(a==="delBU"){if(S.jobs.some(j=>j.bu===arg))return toast("This unit has records and cannot be removed.");S.settings.bus=S.settings.bus.filter(x=>x!==arg);await Store.saveSettings();for(const u of S.users.filter(u=>u.role==="REQ"&&u.bu===arg))await Store.delUser(u.id);toast(`${arg} removed.`);return render()}
   if(a==="backup"){const b=new Blob([JSON.stringify(S)],{type:"application/json"});const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download=`CM_backup_${toDateInput()}.json`;document.body.appendChild(l);l.click();l.remove();return}
+  if(a==="resetAll"){modal(`<h3>Reset all transactions?</h3><p>This permanently deletes <b>${S.jobs.length} records</b> and <b>${S.photos.length} photos</b> for every user. Download a backup first if you may need them. Users, passwords and business units stay.</p>
+    <label for="rsNext">First Job Order number after reset</label><input id="rsNext" type="number" value="1"><p class="sm mut" style="margin:4px 0 0">Shows as ${esc(S.settings.joPrefix||"BBB")} 000001 when set to 1.</p>
+    <label for="rsType">Type RESET to confirm</label><input id="rsType" autocomplete="off">
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="close">Cancel</button><button class="btn d" data-act="resetOk">Delete everything</button></div>`);return}
+  if(a==="resetOk"){
+    if(val("rsType")!=="RESET")return toast("Type RESET in capital letters to confirm.");
+    const first=Math.max(1,Math.floor(Number(val("rsNext"))||1));
+    const jobs=[...S.jobs],photos=[...S.photos];closeModal();toast("Deleting records…");
+    try{if(fb){for(const x of jobs)await fb.collection("cm_jobs").doc(x.id).delete();for(const x of photos)await fb.collection("cm_photos").doc(x.id).delete()}}
+    catch(e){return toast("Reset stopped: "+(e.code||e.message)+". Check the Firestore rules, then try again.")}
+    S.jobs=[];S.photos=[];S.settings.sample=false;S.settings.nextJO=first;S.settings.refSeq=Object.fromEntries((S.settings.bus||[]).map(b=>[b,0]));
+    await Store.saveSettings();Store.persist();partsDraft=null;addlDraft=null;addlMode=null;openId=null;view="dash";
+    toast(`All transactions cleared. Next Job Order: ${S.settings.joPrefix||"BBB"} ${String(first).padStart(6,"0")}; REF numbers restart at 001.`);return render();
+  }
   if(a==="clearSample"){modal(`<h3>Remove sample records?</h3><p>All current records and photos will be deleted so you can start clean. Users and passwords stay.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Cancel</button><button class="btn d" data-act="clearOk">Remove</button></div>`);return}
   if(a==="clearOk"){if(fb){for(const j of S.jobs)await fb.collection("cm_jobs").doc(j.id).delete();for(const p of S.photos)await fb.collection("cm_photos").doc(p.id).delete()}S.jobs=[];S.photos=[];S.settings.sample=false;S.settings.refSeq={};await Store.saveSettings();Store.persist();closeModal();toast("Sample records removed.");return render()}
 }
