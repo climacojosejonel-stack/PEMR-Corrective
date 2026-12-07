@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -695,9 +695,25 @@ async function savePhotos(j,files){
 }
 document.addEventListener("change",async e=>{if(e.target.id==="upPh"&&e.target.files.length){if(!canUpload(cur()))return toast("Only the user handling the current step can upload proof photos.");await savePhotos(cur(),e.target.files);toast("Photo saved.");render()}});
 
+/* Print from a separate clean page so the preview never depends on the main page's markup */
+function printPaper(title){
+  const inner=$("#printArea").innerHTML;
+  const css=[...document.querySelectorAll("style")].map(x=>x.textContent).join("\n");
+  const fix=`:root{color-scheme:light!important}html,body{background:#fff!important;color:#000;margin:0}#printArea{display:block!important}#printArea .paper{border:0;max-width:none}@media screen{#printArea .paper{margin:0 auto}}@page{size:A4;margin:14mm}#printArea,#printArea *{-webkit-print-color-adjust:exact;print-color-adjust:exact}`;
+  const old=document.getElementById("printFrame");if(old)old.remove();
+  const f=document.createElement("iframe");f.id="printFrame";f.setAttribute("aria-hidden","true");
+  f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+  document.body.appendChild(f);
+  const d=f.contentDocument||f.contentWindow.document;
+  d.open();d.write(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(title||document.title)}</title><style>${css}</style><style>${fix}</style></head><body><div id="printArea">${inner}</div></body></html>`);d.close();
+  let fired=false;const go=()=>{if(fired)return;fired=true;try{f.contentWindow.focus();f.contentWindow.print()}catch(e){fallbackPrint()}};
+  const imgs=[...d.images].filter(i=>!i.complete);
+  if(!imgs.length)setTimeout(go,150);else{let n=imgs.length;const done=()=>{if(--n<=0)setTimeout(go,100)};imgs.forEach(i=>{i.onload=i.onerror=done});setTimeout(go,2500)}
+}
+function fallbackPrint(){const a=$("#printArea");if(a.parentElement!==document.body)document.body.appendChild(a);try{window.print()}catch(e){toast("Printing is blocked in this browser. Open the link in Chrome to print.")}}
 function printForm(which){
   const j=cur();$("#printArea").innerHTML=which==="rrf"?rrfForm(j,false):joForm(j,null);
-  try{window.print()}catch(e){toast("Printing is blocked here. Open the deployed system in a browser to print.")}
+  printPaper((which==="rrf"?"Repair Request ":"Job Order ")+(j.joNo||(j.bu+" REF "+j.refNo)));
 }
 
 /* ===================== SUMMARIES ===================== */
@@ -786,7 +802,7 @@ function vSettings(){
 async function settingsAct(a,arg){
   if(a==="csv"){const b=new Blob([repCSV()],{type:"text/csv"});const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download=`CM_Summary_${lastRep?.R.lab.replace(/[^\w]+/g,"_")}.csv`;document.body.appendChild(l);l.click();l.remove();return toast("CSV downloaded (if blocked here, use Copy CSV).")}
   if(a==="copyCsv"){try{await navigator.clipboard.writeText(repCSV());toast("CSV copied — paste into Excel.")}catch(e){toast("Copy was blocked.")}return}
-  if(a==="printRep"){$("#printArea").innerHTML=`<div class="paper"><div class="ph"><img src="${LOGO}" alt=""><div class="tt">CORRECTIVE MAINTENANCE SUMMARY<span class="cd">${esc(lastRep?.R.lab||"")}</span></div></div>${$("#rOut").innerHTML}<div class="sig"><div><div class="ln">${esc(S.users.find(u=>u.role==="SPEC")?.name||"")}</div>Prepared by</div><div><div class="ln">${esc(S.users.find(u=>u.role==="MGR")?.name||"")}</div>Noted by</div><div><div class="ln">Engr. Michael Rodulfo</div>Approved by</div></div></div>`;try{window.print()}catch(e){toast("Printing is blocked here.")}return}
+  if(a==="printRep"){$("#printArea").innerHTML=`<div class="paper"><div class="ph"><img src="${LOGO}" alt=""><div class="tt">CORRECTIVE MAINTENANCE SUMMARY<span class="cd">${esc(lastRep?.R.lab||"")}</span></div></div>${$("#rOut").innerHTML}<div class="sig"><div><div class="ln">${esc(S.users.find(u=>u.role==="SPEC")?.name||"")}</div>Prepared by</div><div><div class="ln">${esc(S.users.find(u=>u.role==="MGR")?.name||"")}</div>Noted by</div><div><div class="ln">Engr. Michael Rodulfo</div>Approved by</div></div></div>`;printPaper("Corrective Maintenance Summary");return}
   if(a==="editUser"){const u=S.users.find(x=>x.id===arg)||{id:"",name:"",role:"REQ",bu:""};modal(`<h3>${u.id?"Edit user":"Add user"}</h3><label>Name</label><input id="uN" value="${esc(u.name)}"><label>Role</label><select id="uR">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${u.role===k?"selected":""}>${v}</option>`).join("")}</select><label>Business unit (requesters)</label><input id="uB" list="bul" value="${esc(u.bu)}"><datalist id="bul">${(S.settings.bus||[]).map(b=>`<option value="${esc(b)}">`).join("")}</datalist><label>${u.id?"New password (leave blank to keep)":"Password"}</label><input id="uP" type="password" autocomplete="new-password"><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="close">Cancel</button><button class="btn p" data-act="saveUser" data-arg="${esc(u.id)}">Save</button></div>`);return}
   if(a==="saveUser"){const old=S.users.find(x=>x.id===arg);const p=val("uP");if(!val("uN"))return toast("Name is required.");if(!old&&p.length<4)return toast("Password must be at least 4 characters.");if(p&&p.length<4)return toast("Password must be at least 4 characters.");const u={...(old||{id:uid()}),name:val("uN"),role:val("uR"),bu:val("uB")||(val("uR")==="REQ"?"":"PEMR")};if(u.role==="REQ"&&!u.bu)return toast("Requesters need a business unit.");if(p)u.pin=await hash(p);await Store.saveUser(u);if(u.role==="REQ"&&!(S.settings.bus||[]).includes(u.bu)){S.settings.bus=[...(S.settings.bus||[]),u.bu];await Store.saveSettings()}closeModal();toast("User saved.");return render()}
   if(a==="delUser"){modal(`<h3>Remove this user?</h3><p>Their past log entries stay.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Cancel</button><button class="btn d" data-act="delUserOk" data-arg="${esc(arg)}">Remove</button></div>`);return}
