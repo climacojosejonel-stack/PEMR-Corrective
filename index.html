@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -84,6 +84,12 @@ main{max-width:1280px;margin:0 auto;padding:18px max(3vw,14px) 60px}
   <nav class="tabs" id="tabs"></nav>
 </header>
 <main id="view"></main>
+<button id="chatBtn" aria-label="Team chat" title="Team chat"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span id="chatN" class="hide">0</span></button>
+<section id="chatPanel" class="hide" aria-label="Team chat">
+ <div class="cTop"><b>Team chat</b><span class="sm">All users · live</span><button id="chatX" aria-label="Close chat">✕</button></div>
+ <div id="chatList"></div>
+ <div class="cIn"><textarea id="chatIn" rows="1" maxlength="1000" placeholder="Type a message… (Enter to send)"></textarea><button id="chatGo" class="btn p">Send</button></div>
+</section>
 </div>
 
 <style>
@@ -169,6 +175,26 @@ table.rt td.hi{color:var(--bad);font-weight:700}table.rt td.av{color:light-dark(
 </style>
 <div id="modal" class="hide"><div class="box" id="mbox"></div></div>
 <div id="toast" class="hide"></div>
+<style>
+#chatBtn{position:fixed;right:18px;bottom:18px;width:56px;height:56px;border-radius:50%;background:#7A1F2B;color:#fff;border:2px solid #C9A227;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer;z-index:55;display:grid;place-items:center}
+#chatN{position:absolute;top:-4px;right:-4px;background:#C9A227;color:#000;border-radius:11px;min-width:22px;height:22px;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 5px}
+#chatPanel{position:fixed;right:18px;bottom:86px;width:360px;max-width:calc(100vw - 24px);height:480px;max-height:calc(100vh - 110px);background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.3);z-index:56;display:flex;flex-direction:column;overflow:hidden;font-family:Arial,Helvetica,sans-serif}
+#chatPanel.hide{display:none}
+.cTop{background:#7A1F2B;color:#fff;padding:10px 12px;display:flex;gap:8px;align-items:center;border-bottom:3px solid #C9A227}.cTop span{opacity:.8;flex:1}.cTop button{background:none;border:0;color:#fff;font-size:16px;cursor:pointer}
+#chatList{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.cDay{text-align:center;font-size:11px;color:var(--mut);margin:6px 0}
+.cMsg{max-width:85%;align-self:flex-start;background:light-dark(#f3efe9,#2a2522);border-radius:10px;padding:6px 9px}.cMsg.me{align-self:flex-end;background:light-dark(#f6e9c4,#3a2f17)}
+.cH{font-size:12px;font-weight:700}.cH span{font-weight:400;color:var(--mut);font-size:11px}.cB{white-space:pre-wrap;word-break:break-word;font-size:14px;margin-top:2px}
+.cIn{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line)}.cIn textarea{flex:1;resize:none;min-height:38px;max-height:90px}
+@media print{#chatBtn,#chatPanel{display:none!important}}
+.soaTop{display:flex;align-items:center;gap:14px;border-bottom:3px solid #7A1F2B;padding-bottom:8px}.soaTop img{height:56px}.soaCo{font-size:20px;font-weight:700;color:#7A1F2B;letter-spacing:1px}.soaTop .cd{font-size:11px}
+.soaTitle{text-align:center;font-weight:700;font-size:18px;margin:12px 0 8px}.soaTitle span{display:block;font-size:12px;font-weight:400;font-style:italic}
+.soaHG{display:grid;grid-template-columns:1fr 1fr;gap:0 24px;font-size:12.5px;margin-bottom:10px}.soaHG .fl{margin:5px 0}.soaHG .fl b{min-width:92px}
+.soaT{width:100%;border-collapse:collapse;font-size:11.5px;color:#000}.soaT th,.soaT td{border:1px solid #000;padding:4px 5px;vertical-align:top;color:#000}
+.soaT thead th{background:#7A1F2B;color:#fff;font-size:11px;text-align:center}.soaT tfoot td{background:#fbf3d9}
+.soaAmt{text-align:right;margin-top:10px;font-size:14px}.soaSig{grid-template-columns:repeat(4,1fr);gap:16px}.soaSig .ln{font-size:11px;white-space:nowrap}
+@media(max-width:600px){.soaHG{grid-template-columns:1fr}.soaSig{grid-template-columns:1fr 1fr}}
+</style>
 <div id="printArea"></div>
 
 <script>
@@ -240,11 +266,12 @@ const Store = {
       if(!first.exists){const seed=await seedData(false);await fb.collection("cm_settings").doc("main").set(seed.settings);for(const u of seed.users)await fb.collection("cm_users").doc(u.id).set(u)}
       const watch=(col,key)=>fb.collection(col).onSnapshot(q=>{S[key]=q.docs.map(d=>d.data());rerender()});
       watch("cm_users","users");watch("cm_jobs","jobs");watch("cm_photos","photos");
+      S.chat=[];fb.collection("cm_chat").orderBy("at","desc").limit(CHAT_MAX).onSnapshot(q=>{S.chat=q.docs.map(d=>d.data()).reverse();chatIncoming()},e=>console.warn("chat:",e));
       fb.collection("cm_settings").doc("main").onSnapshot(d=>{S.settings=d.data()||{};rerender()});
       await new Promise(r=>setTimeout(r,900));
     }else{
       let raw=null;try{raw=JSON.parse(localStorage.getItem(LS_KEY))}catch(e){}
-      S = raw && raw.users ? raw : await seedData(true);
+      S = raw && raw.users ? raw : await seedData(true);S.chat=S.chat||[];
       this.persist();
     }
   },
@@ -330,7 +357,7 @@ $("#loginForm").addEventListener("submit",async e=>{
   known=null;checkNew();view="dash";render();
   const un=unreadN();if(un)toast(`You have ${un} new update${un>1?"s":""} — tap the bell to see them.`);
 });
-function logout(){me=null;known=null;try{sessionStorage.removeItem("emr_cm_me")}catch(e){}$("#app").classList.add("hide");$("#login").classList.remove("hide");renderLogin()}
+function logout(){me=null;chatSeen=null;try{chatToggle(false)}catch(e){}known=null;try{sessionStorage.removeItem("emr_cm_me")}catch(e){}$("#app").classList.add("hide");$("#login").classList.remove("hide");renderLogin()}
 
 /* ===================== RENDER ROOT ===================== */
 function captureForm(){
@@ -360,9 +387,10 @@ setInterval(()=>{if(me&&Store.mode==="local"){try{const r=JSON.parse(localStorag
 function render(){
   $("#who").textContent=`${me.name} · ${ROLES[me.role]}${me.role==="REQ"?" · "+me.bu:""}`;
   const un=unreadN();const bn=$("#bellN");bn.textContent=un>99?"99+":un;bn.classList.toggle("hide",!un);
+  chatBadge();
   const tabs=[["dash","Dashboard"],["list","Requests & JOs"]];
   if(me.role==="REQ")tabs.push(["new","New request"]);
-  if(me.role==="MGR")tabs.push(["reports","Summaries"]);tabs.push(["log","Activity log"]);
+  if(me.role==="MGR")tabs.push(["reports","Summaries"],["soa","Statement of Account"]);tabs.push(["log","Activity log"]);
   if(me.role==="MGR")tabs.push(["settings","Settings"]);
   tabs.push(["out","Sign out"]);
   $("#tabs").innerHTML=tabs.map(([k,t])=>`<button data-tab="${k}" class="${view===k?"on":""}">${t}</button>`).join("");
@@ -374,12 +402,14 @@ function render(){
   else if(view==="job")v.innerHTML=vJob();
   else if(view==="reports"&&me.role==="MGR"){v.innerHTML=vReports();runReport()}
   else if(view==="reports"){view="dash";return render()}
+  else if(view==="soa"&&me.role==="MGR"){v.innerHTML=vSOA();runSOA()}
+  else if(view==="soa"){view="dash";return render()}
   else if(view==="log")v.innerHTML=vLog();
   else if(view==="settings")v.innerHTML=vSettings();
 }
 document.addEventListener("click",e=>{
   if(e.target.closest('a[href="#"]'))e.preventDefault();
-  const t=e.target.closest("[data-tab]");if(t){if(t.dataset.tab==="out")return logout();if(t.dataset.tab==="reports"&&me.role!=="MGR")return;view=t.dataset.tab;openId=null;render();scrollTo(0,0);return}
+  const t=e.target.closest("[data-tab]");if(t){if(t.dataset.tab==="out")return logout();if(["reports","soa"].includes(t.dataset.tab)&&me.role!=="MGR")return;view=t.dataset.tab;openId=null;render();scrollTo(0,0);return}
   const o=e.target.closest("[data-open]");if(o){openId=o.dataset.open;view="job";dtab="rrf";render();scrollTo(0,0);return}
   const f=e.target.closest("[data-flow]");if(f){flt.status=f.dataset.flow;view="list";render();return}
   const d=e.target.closest("[data-dtab]");if(d){dtab=d.dataset.dtab;render();return}
@@ -1018,6 +1048,7 @@ function vSettings(){
   </div>`;
 }
 async function settingsAct(a,arg){
+  if(a==="soaPrint"||a==="soaCsv")return soaAct(a);
   if(a==="csv"){const b=new Blob([repCSV()],{type:"text/csv"});const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download=`CM_Summary_${lastRep?.R.lab.replace(/[^\w]+/g,"_")}.csv`;document.body.appendChild(l);l.click();l.remove();return toast("CSV downloaded (if blocked here, use Copy CSV).")}
   if(a==="copyCsv"){try{await navigator.clipboard.writeText(repCSV());toast("CSV copied — paste into Excel.")}catch(e){toast("Copy was blocked.")}return}
   if(a==="printRep"){$("#printArea").innerHTML=`<div class="paper"><div class="ph"><img src="${LOGO}" alt=""><div class="tt">CORRECTIVE MAINTENANCE SUMMARY<span class="cd">${esc(lastRep?.R.lab||"")}</span></div></div>${$("#rOut").innerHTML}<div class="sig"><div><div class="ln">${esc(S.users.find(u=>u.role==="SPEC")?.name||"")}</div>Prepared by</div><div><div class="ln">${esc(S.users.find(u=>u.role==="MGR")?.name||"")}</div>Noted by</div><div><div class="ln">Engr. Michael Rodulfo</div>Approved by</div></div></div>`;printPaper("Corrective Maintenance Summary");return}
@@ -1058,6 +1089,125 @@ async function settingsAct(a,arg){
 }
 document.addEventListener("change",e=>{if(e.target.id==="restore"&&e.target.files[0]){if(!me||me.role!=="MGR")return toast("Only the Maintenance Manager can restore backups.");const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d.users||!d.jobs)throw 0;await Store.replaceAll(d);toast("Backup restored.");render()}catch(x){toast("Not a valid backup file.")}};r.readAsText(e.target.files[0])}});
 
+/* ===================== STATEMENT OF ACCOUNT (Manager only) ===================== */
+const SOA_KEY="emr_cm_soa_hdr";
+const SOA_DEF={client:"",site:"",address:"",equip:"All",ref:"COPY of Summary List of Job Order",no:"",
+  coName:"MOTORPOOL",coAddr:"No.5 Dampol 1st, Pulilan 3005 Bulacan Philippines",coTel:"",status:"done"};
+function soaHdr(){let h={};try{h=JSON.parse(localStorage.getItem(SOA_KEY))||{}}catch(e){}return{...SOA_DEF,...h}}
+function soaSaveHdr(){const h=soaHdr();document.querySelectorAll("[data-soa]").forEach(i=>{h[i.dataset.soa]=i.value});try{localStorage.setItem(SOA_KEY,JSON.stringify(h))}catch(e){}return h}
+function vSOA(){
+  const h=soaHdr();const f=(k,l,ph)=>`<div><label>${l}</label><input data-soa="${k}" value="${esc(h[k]||"")}" placeholder="${esc(ph||"")}"></div>`;
+  return `<div class="card"><div class="row" style="justify-content:space-between"><h1 class="h2" style="margin:0">Statement of Account</h1><div class="row"><button class="btn" data-act="soaCsv">Download CSV</button><button class="btn p" data-act="soaPrint">Print</button></div></div>
+  <div class="row" style="margin:12px 0">
+   <select id="sType" style="width:auto"><option value="month" selected>Monthly</option><option value="custom">Custom range</option></select>
+   <input id="sDate" type="date" value="${toDateInput()}" style="width:auto" title="Month (or start date for a custom range)">
+   <input id="sTo" type="date" value="${toDateInput()}" style="width:auto;display:none" title="End date">
+   <select id="sBU" style="width:auto"><option value="">All business units</option>${(S.settings.bus||[]).map(b=>`<option>${esc(b)}</option>`).join("")}</select>
+   <select id="sSt" style="width:auto"><option value="done" ${h.status!=="all"?"selected":""}>Completed &amp; closed JOs</option><option value="all" ${h.status==="all"?"selected":""}>All JOs (include ongoing)</option></select>
+  </div>
+  <details class="soaHd" ${h.client?"":"open"}><summary class="sm"><b>Statement header details</b> <span class="mut">(saved on this browser)</span></summary>
+   <div class="g2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 14px;margin-top:6px">
+    ${f("client","Client","e.g. BBC")}${f("site","Project Site","e.g. Pulilan")}${f("address","Address")}${f("equip","Equipment/s")}${f("ref","Ref. Attached")}${f("no","No.","e.g. SOA-2026-001")}
+    ${f("coName","Company / division name")}${f("coAddr","Company address")}${f("coTel","Tel / Fax / Mobile","e.g. Tel. (044) 000-0000 · Mobile 0917 000 0000")}
+   </div></details>
+  <div id="sOut" style="margin-top:12px;overflow-x:auto"></div></div>`;
+}
+let lastSOA=null;
+function soaData(){
+  const type=$("#sType")?.value||"month";
+  const R=range(type,$("#sDate")?.value||toDateInput(),$("#sTo")?.value);
+  const bu=$("#sBU")?.value||"";const st=$("#sSt")?.value||"done";
+  let J=S.jobs.filter(j=>j.joNo&&j.status!=="CANCELLED"&&j.joDate>=R.a&&j.joDate<R.b);
+  if(bu)J=J.filter(j=>j.bu===bu);
+  if(st==="done")J=J.filter(j=>["COMPLETED","CLOSED"].includes(j.status));
+  J.sort((x,y)=>String(x.equipment||"").localeCompare(String(y.equipment||""))||(x.joDate-y.joDate));
+  const rows=J.map(j=>{
+    const P=(j.personnel||[]).filter(p=>p.name);
+    const hrs=P.map(p=>Number(p.hours)||0);
+    const time=!P.length?(j.laborHours!=null?hrsFmt(j.laborHours):""):(hrs.every(x=>x===hrs[0])?hrsFmt(hrs[0]):hrs.map(hrsFmt).join(" / "));
+    const rates=P.map(p=>p.rate!=null?Number(p.rate):rateOf(p.name));
+    return{j,unit:j.equipment||"",date:mdy(j.joDate),ref:j.joNo||"",part:(j.detailsOfWork||j.initialDiagnosis||"").trim(),
+      mech:P.map(p=>p.name).join(" / "),time,rate:rates.reduce((a,b)=>a+b,0),amt:jCost(j),hrs:jHrs(j),bu:j.projectName?`${j.bu||""}${j.bu?" – ":""}${j.projectName}`:(j.bu||"")};
+  });
+  return{R,bu,rows,total:rows.reduce((a,r)=>a+r.amt,0),hrs:rows.reduce((a,r)=>a+r.hrs,0)};
+}
+function soaTable(D){
+  let prev=null;
+  const body=D.rows.map(r=>{const u=r.unit===prev?"":esc(r.unit);prev=r.unit;
+    return `<tr><td>${u}</td><td style="white-space:nowrap">${r.date}</td><td style="white-space:nowrap">${esc(r.ref)}</td><td class="pre">${esc(r.part)}</td><td>${esc(r.mech)}</td><td style="text-align:center">${r.time}</td><td style="text-align:right">${r.rate?peso(r.rate):""}</td><td style="text-align:right">${peso(r.amt)}</td><td>${esc(r.bu)}</td></tr>`}).join("");
+  return `<table class="soaT"><thead><tr><th>UNIT</th><th>DATE</th><th>REFERENCE</th><th>JOB ORDER<br>(PARTICULAR/S)</th><th>MECHANIC</th><th>TIME</th><th>LABOR COST</th><th>AMOUNT (PHP)</th><th>BU</th></tr></thead>
+  <tbody>${body||`<tr><td colspan="9" style="text-align:center;padding:14px">No Job Orders in this period.</td></tr>`}</tbody>
+  <tfoot><tr><td colspan="5"><b>TOTAL</b> &nbsp;<span style="font-weight:400">${D.rows.length} Job Order${D.rows.length===1?"":"s"}</span></td><td style="text-align:center"><b>${hrsFmt(D.hrs)}</b></td><td></td><td style="text-align:right"><b>${peso(D.total)}</b></td><td></td></tr></tfoot></table>`;
+}
+function soaPaper(D,h){
+  const fl=(l,v)=>`<div class="fl"><b>${l}</b><span class="u">${esc(v||"")}</span></div>`;
+  const spec=S.users.find(u=>u.role==="SPEC")?.name||"",mgr=S.users.find(u=>u.role==="MGR")?.name||"";
+  return `<div class="paper soaP">
+  <div class="soaTop"><img src="${LOGO}" alt=""><div><div class="soaCo">${esc(h.coName)}</div><div class="cd">${esc(h.coAddr)}</div>${h.coTel?`<div class="cd">${esc(h.coTel)}</div>`:""}</div></div>
+  <div class="soaTitle">STATEMENT OF ACCOUNT<span>Cost and Repair of Unit</span></div>
+  <div class="soaHG"><div>${fl("Client:",h.client||D.bu)}${fl("Project Site:",h.site)}${fl("Address:",h.address)}${fl("Equipment/s:",h.equip)}</div>
+   <div>${fl("Ref. Attached:",h.ref)}${fl("No.:",h.no)}${fl("Date Covered:",D.R.lab)}${fl("Date Issued:",mdy(Date.now()))}</div></div>
+  ${soaTable(D)}
+  <div class="soaAmt">TOTAL AMOUNT DUE: <b>${peso(D.total)}</b></div>
+  <div class="sig soaSig"><div><div class="ln">${esc(spec)}</div>Prepared by</div><div><div class="ln">${esc(mgr)}</div>Noted by</div><div><div class="ln">Engr. Michael Rodulfo</div>Approved by</div><div><div class="ln">&nbsp;</div>Received by (Client) / Date</div></div>
+  </div>`;
+}
+function runSOA(){const o=$("#sOut");if(!o)return;const D=soaData();lastSOA=D;o.innerHTML=soaPaper(D,soaSaveHdr())}
+function soaCSV(){const D=lastSOA||soaData();const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
+  return ["UNIT,DATE,REFERENCE,JOB ORDER (PARTICULAR/S),MECHANIC,TIME,LABOR COST,AMOUNT (PHP),BU",...D.rows.map(r=>[r.unit,r.date,r.ref,r.part,r.mech,r.time,r.rate.toFixed(2),r.amt.toFixed(2),r.bu].map(q).join(",")),["TOTAL","","",`${D.rows.length} JOs`,"",hrsFmt(D.hrs),"",D.total.toFixed(2),""].map(q).join(",")].join("\r\n")}
+document.addEventListener("input",e=>{if(view==="soa"&&e.target.closest("[data-soa]"))runSOA()});
+document.addEventListener("change",e=>{if(view!=="soa")return;const t=e.target;if(t.id==="sType"){$("#sTo").style.display=t.value==="custom"?"":"none"}
+  if(t.id==="sSt"){const h=soaHdr();h.status=t.value;try{localStorage.setItem(SOA_KEY,JSON.stringify(h))}catch(x){}}
+  if(["sType","sDate","sTo","sBU","sSt"].includes(t.id))runSOA()});
+function soaAct(a){
+  if(me.role!=="MGR")return toast("Only the Maintenance Manager can use the Statement of Account.");
+  if(a==="soaPrint"){runSOA();$("#printArea").innerHTML=$("#sOut").innerHTML;printPaper("Statement of Account");return}
+  if(a==="soaCsv"){runSOA();const b=new Blob([soaCSV()],{type:"text/csv"});const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download=`Statement_of_Account_${lastSOA.R.lab.replace(/[^\w]+/g,"_")}.csv`;document.body.appendChild(l);l.click();l.remove();return toast("CSV downloaded.")}
+}
+
+/* ===================== TEAM CHAT (all users, real time) ===================== */
+const CHAT_MAX=500;
+function chatKey(){return "emr_cm_chatread_"+(me?.id||"")}
+function chatRead(){try{return Number(localStorage.getItem(chatKey()))||0}catch(e){return 0}}
+function chatMsgs(){return (S.chat||[]).slice().sort((a,b)=>a.at-b.at)}
+function chatUnread(){if(!me)return 0;const t=chatRead();return (S.chat||[]).filter(m=>m.at>t&&m.byId!==me.id).length}
+function chatOpen(){return !$("#chatPanel").classList.contains("hide")}
+function chatBadge(){const n=chatUnread();const b=$("#chatN");if(!b)return;b.textContent=n>99?"99+":n;b.classList.toggle("hide",!n||chatOpen())}
+function chatDay(t){const d=new Date(t),n=new Date();return d.toDateString()===n.toDateString()?"Today":d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})}
+function chatRender(){
+  if(!me)return;chatBadge();if(!chatOpen())return;
+  const box=$("#chatList");const atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<60;
+  let day="";
+  box.innerHTML=chatMsgs().map(m=>{const dd=chatDay(m.at);const sep=dd!==day?`<div class="cDay">${dd}</div>`:"";day=dd;const mine=m.byId===me.id;
+    return `${sep}<div class="cMsg ${mine?"me":""}"><div class="cH">${mine?"You":esc(m.by)} <span>${esc(ROLES[m.role]||m.role||"")}${m.bu&&m.role==="REQ"?" · "+esc(m.bu):""} · ${new Date(m.at).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}</span></div><div class="cB">${esc(m.text)}</div></div>`}).join("")||`<p class="mut sm" style="text-align:center;margin-top:30px">No messages yet. Say hello to the team.</p>`;
+  if(atEnd||box.dataset.first!=="1"){box.scrollTop=box.scrollHeight;box.dataset.first="1"}
+  try{localStorage.setItem(chatKey(),String(Date.now()))}catch(e){}
+  chatBadge();
+}
+function chatToggle(open){const p=$("#chatPanel");p.classList.toggle("hide",open===undefined?!p.classList.contains("hide"):!open);if(chatOpen()){$("#chatList").dataset.first="";chatRender();$("#chatIn").focus()}chatBadge()}
+async function chatSend(){
+  const i=$("#chatIn");const t=i.value.trim();if(!t||!me)return;if(t.length>1000)return toast("Message is too long (1000 characters max).");
+  const m={id:uid(),at:Date.now(),by:me.name,byId:me.id,role:me.role,bu:me.bu||"",text:t};
+  i.value="";S.chat=S.chat||[];S.chat.push(m);if(S.chat.length>CHAT_MAX)S.chat=S.chat.slice(-CHAT_MAX);
+  try{if(fb)await fb.collection("cm_chat").doc(m.id).set(m);Store.persist()}catch(e){console.warn(e);toast("Message not sent — check the connection or the Firestore rules for cm_chat.");S.chat=S.chat.filter(x=>x.id!==m.id);i.value=t}
+  $("#chatList").dataset.first="";chatRender();
+}
+let chatSeen=null;
+function chatIncoming(){
+  if(!me)return;const ids=new Set((S.chat||[]).map(m=>m.id));
+  if(chatSeen){const fresh=(S.chat||[]).filter(m=>!chatSeen.has(m.id)&&m.byId!==me.id);
+    if(fresh.length&&!chatOpen()){const m=fresh.at(-1);toast(`💬 ${m.by}: ${m.text.slice(0,70)}`);
+      try{if(document.hidden&&window.Notification&&Notification.permission==="granted")new Notification("PEMR chat — "+m.by,{body:m.text.slice(0,120)})}catch(e){}}}
+  chatSeen=ids;chatRender();
+}
+document.addEventListener("click",e=>{
+  if(e.target.closest("#chatBtn"))return chatToggle();
+  if(e.target.closest("#chatX"))return chatToggle(false);
+  if(e.target.closest("#chatGo"))return chatSend();
+});
+document.addEventListener("keydown",e=>{if(e.target.id==="chatIn"&&e.key==="Enter"&&!e.shiftKey){e.preventDefault();chatSend()}});
+window.addEventListener("storage",e=>{if(e.key===LS_KEY&&Store.mode==="local"){try{const r=JSON.parse(e.newValue);if(r&&r.chat){S.chat=r.chat;chatIncoming()}}catch(x){}}});
+
 /* ===================== START ===================== */
 (async()=>{
   $("#lgLogo").src=LOGO;
@@ -1066,6 +1216,7 @@ document.addEventListener("change",e=>{if(e.target.id==="restore"&&e.target.file
   let id=null;try{id=sessionStorage.getItem("emr_cm_me")}catch(e){}
   const u=id&&S.users.find(x=>x.id===id);
   if(u){me=u;checkNew();$("#login").classList.add("hide");$("#app").classList.remove("hide");render()}
+  chatSeen=null;chatIncoming();
 })();
 }
 </script>
