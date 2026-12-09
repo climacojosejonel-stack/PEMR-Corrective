@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -86,7 +86,7 @@ main{max-width:1280px;margin:0 auto;padding:18px max(3vw,14px) 60px}
 <main id="view"></main>
 <button id="chatBtn" aria-label="Team chat" title="Team chat"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span id="chatN" class="hide">0</span></button>
 <section id="chatPanel" class="hide" aria-label="Team chat">
- <div class="cTop"><b>Team chat</b><span class="sm">All users · live</span><button id="chatX" aria-label="Close chat">✕</button></div>
+ <div class="cTop"><b>Team chat</b><span class="sm">All users · live</span><button id="chatClr" class="hide" title="Clear the whole conversation for everyone">Clear</button><button id="chatX" aria-label="Close chat">✕</button></div>
  <div id="chatList"></div>
  <div class="cIn"><textarea id="chatIn" rows="1" maxlength="1000" placeholder="Type a message… (Enter to send)"></textarea><button id="chatGo" class="btn p">Send</button></div>
 </section>
@@ -180,7 +180,7 @@ table.rt td.hi{color:var(--bad);font-weight:700}table.rt td.av{color:light-dark(
 #chatN{position:absolute;top:-4px;right:-4px;background:#C9A227;color:#000;border-radius:11px;min-width:22px;height:22px;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 5px}
 #chatPanel{position:fixed;right:18px;bottom:86px;width:360px;max-width:calc(100vw - 24px);height:480px;max-height:calc(100vh - 110px);background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.3);z-index:56;display:flex;flex-direction:column;overflow:hidden;font-family:Arial,Helvetica,sans-serif}
 #chatPanel.hide{display:none}
-.cTop{background:#7A1F2B;color:#fff;padding:10px 12px;display:flex;gap:8px;align-items:center;border-bottom:3px solid #C9A227}.cTop span{opacity:.8;flex:1}.cTop button{background:none;border:0;color:#fff;font-size:16px;cursor:pointer}
+.cTop{background:#7A1F2B;color:#fff;padding:10px 12px;display:flex;gap:8px;align-items:center;border-bottom:3px solid #C9A227}.cTop span{opacity:.8;flex:1}.cTop button{background:none;border:0;color:#fff;font-size:16px;cursor:pointer}#chatClr{font-size:12px;border:1px solid #C9A227;border-radius:6px;padding:3px 8px;color:#C9A227}#chatClr.hide{display:none}
 #chatList{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
 .cDay{text-align:center;font-size:11px;color:var(--mut);margin:6px 0}
 .cMsg{max-width:85%;align-self:flex-start;background:light-dark(#f3efe9,#2a2522);border-radius:10px;padding:6px 9px}.cMsg.me{align-self:flex-end;background:light-dark(#f6e9c4,#3a2f17)}
@@ -1184,13 +1184,19 @@ function chatRender(){
   try{localStorage.setItem(chatKey(),String(Date.now()))}catch(e){}
   chatBadge();
 }
-function chatToggle(open){const p=$("#chatPanel");p.classList.toggle("hide",open===undefined?!p.classList.contains("hide"):!open);if(chatOpen()){$("#chatList").dataset.first="";chatRender();$("#chatIn").focus()}chatBadge()}
+function chatToggle(open){const p=$("#chatPanel");$("#chatClr").classList.toggle("hide",me?.role!=="MGR");p.classList.toggle("hide",open===undefined?!p.classList.contains("hide"):!open);if(chatOpen()){$("#chatList").dataset.first="";chatRender();$("#chatIn").focus()}chatBadge()}
 async function chatSend(){
   const i=$("#chatIn");const t=i.value.trim();if(!t||!me)return;if(t.length>1000)return toast("Message is too long (1000 characters max).");
   const m={id:uid(),at:Date.now(),by:me.name,byId:me.id,role:me.role,bu:me.bu||"",text:t};
   i.value="";S.chat=S.chat||[];S.chat.push(m);if(S.chat.length>CHAT_MAX)S.chat=S.chat.slice(-CHAT_MAX);
   try{if(fb)await fb.collection("cm_chat").doc(m.id).set(m);Store.persist()}catch(e){console.warn(e);toast("Message not sent — check the connection or the Firestore rules for cm_chat.");S.chat=S.chat.filter(x=>x.id!==m.id);i.value=t}
   $("#chatList").dataset.first="";chatRender();
+}
+async function chatClear(){
+  if(me?.role!=="MGR")return;closeModal();
+  try{if(fb){const q=await fb.collection("cm_chat").get();let docs=q.docs;while(docs.length){const b=fb.batch();docs.splice(0,400).forEach(d=>b.delete(d.ref));await b.commit()}}
+    S.chat=[];Store.persist();chatSeen=new Set();$("#chatList").dataset.first="";chatRender();toast("Team chat cleared for everyone.")}
+  catch(e){console.warn(e);toast("Could not clear the chat — update the Firestore rule for cm_chat to allow delete.")}
 }
 let chatSeen=null;
 function chatIncoming(){
@@ -1204,6 +1210,8 @@ document.addEventListener("click",e=>{
   if(e.target.closest("#chatBtn"))return chatToggle();
   if(e.target.closest("#chatX"))return chatToggle(false);
   if(e.target.closest("#chatGo"))return chatSend();
+  if(e.target.closest("#chatClr")){if(me?.role!=="MGR")return;return modal(`<h3>Clear the team chat?</h3><p>This deletes every chat message for all users. It cannot be undone.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Cancel</button><button class="btn d" id="chatClrOk">Clear chat</button></div>`)}
+  if(e.target.closest("#chatClrOk"))return chatClear();
 });
 document.addEventListener("keydown",e=>{if(e.target.id==="chatIn"&&e.key==="Enter"&&!e.shiftKey){e.preventDefault();chatSend()}});
 window.addEventListener("storage",e=>{if(e.key===LS_KEY&&Store.mode==="local"){try{const r=JSON.parse(e.newValue);if(r&&r.chat){S.chat=r.chat;chatIncoming()}}catch(x){}}});
