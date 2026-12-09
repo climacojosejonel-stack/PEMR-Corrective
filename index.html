@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -123,6 +123,7 @@ main{max-width:1280px;margin:0 auto;padding:18px max(3vw,14px) 60px}
 .lab{font-weight:700;font-size:12.5px;display:block}
 .chk{display:inline-block;width:15px;height:15px;border:1.5px solid #000;vertical-align:-2px;margin-right:5px;text-align:center;line-height:12px;font-size:12px}
 .pre{white-space:pre-wrap}
+.secPick{display:flex;flex-wrap:wrap;gap:2px 12px;margin-bottom:6px}.secPick>span{flex-basis:100%}.secCk{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:400;cursor:pointer;margin:0}.secCk input{width:auto;margin:0}
 @media(max-width:600px){.paper{padding:16px 12px;font-size:13px}.ph{grid-template-columns:1fr}.sig{grid-template-columns:1fr}}
 </style>
 
@@ -232,7 +233,7 @@ const ST = Object.fromEntries(STAGES.map((s,i)=>[s.k,{...s,i}]));
 const COLORS = {REQUESTED:"#8a5a00",JO_CREATED:"#7A1F2B",RETURNED:"#a3242f",APPROVED:"#2d5f8a",FOR_ISSUANCE:"#6b3fa0",WAITING_PARTS:"#b23a12",IN_REPAIR:"#b25f00",COMPLETED:"#1f7a4d",CLOSED:"#555",CANCELLED:"#999"};
 const SECTIONS = ["Underchassis","Overhauling","Auto-Electrical","Welding / Machining","Painting","Aircon","Tire","Logistics","External Provider"];
 const PERSONNEL = ["Joenito Jacob","Jae Vonne Erodias","Roberto Cruz Jr","Rommil Balijado","Robert Benitez","Ric Lawrence Alday","Aljohn Valderama","Daniel Vizconde","Ian Bautista","Bryan Sarmiento","Ferdinand Atayde","Lowe Remegio","Ruffy Maninding","John Francis Celosa","Aldrin Butuhan","Jerome Jose","Rex Naelgaz","Jeboy Erbite","Marlon Santos","Arturo Jacinto","Geram Rivera","Daniel Bernardo","Lord Bryan Solitario","Gerrymy Tantengco","Edver Montaya","Gary Caparas","Luisito Dela Cruz","Albert John Dayao","Dominador Esquivel","Lorenzo Espiritu","Christian Dela Cruz","Rodel Veralde"];
-const ACTION_LABEL = {REQUEST:"Repair request submitted",EDIT_REQ:"Request edited",CANCEL:"Request cancelled",JO:"Job Order created",RESUBMIT:"Job Order resubmitted",APPROVE:"Job Order approved",RETURN:"Job Order returned",LINK:"Additional Job Order opened from this request",FOR_PURCHASE:"Parts not in stock — for purchase",ARRIVED:"Purchased parts arrived",PARTS:"Parts needed entered",ADDPARTS:"Additional parts requested",NOPARTS:"No parts needed — repair started",ISSUE:"Parts issued",PARTIAL:"Partial issuance saved",COMPLETE:"Job marked completed",CONFIRM:"Job done confirmed",REOPEN:"Reopened by requester",PHOTO:"Photo uploaded",NOTE:"Remark added"};
+const ACTION_LABEL = {SECTIONS:"Sections / inspectors updated",REQUEST:"Repair request submitted",EDIT_REQ:"Request edited",CANCEL:"Request cancelled",JO:"Job Order created",RESUBMIT:"Job Order resubmitted",APPROVE:"Job Order approved",RETURN:"Job Order returned",LINK:"Additional Job Order opened from this request",FOR_PURCHASE:"Parts not in stock — for purchase",ARRIVED:"Purchased parts arrived",PARTS:"Parts needed entered",ADDPARTS:"Additional parts requested",NOPARTS:"No parts needed — repair started",ISSUE:"Parts issued",PARTIAL:"Partial issuance saved",COMPLETE:"Job marked completed",CONFIRM:"Job done confirmed",REOPEN:"Reopened by requester",PHOTO:"Photo uploaded",NOTE:"Remark added"};
 
 /* ===================== HELPERS ===================== */
 const $ = s=>document.querySelector(s);
@@ -366,6 +367,7 @@ function captureForm(){
   const st={key:view+"|"+openId+"|"+dtab,vals:{},radios:{},focus:null};
   v.querySelectorAll("input[id],textarea[id],select[id]").forEach(el=>{if(el.type!=="file")st.vals[el.id]=el.value});
   v.querySelectorAll('input[type="radio"][name]:checked').forEach(el=>{st.radios[el.name]=el.value});
+  st.checks={};v.querySelectorAll('input[type="checkbox"][name="jSecs"]').forEach(el=>{st.checks[el.value]=el.checked});
   const a=document.activeElement;
   if(a&&v.contains(a)){const tr=a.closest("#ptBody tr");st.focus={id:a.id||null,p:a.dataset?a.dataset.p:null,row:tr?[...tr.parentNode.children].indexOf(tr):-1,s:a.selectionStart,e:a.selectionEnd}}
   return st;
@@ -376,6 +378,7 @@ function restoreForm(st){
   const v=$("#view");
   Object.entries(st.vals).forEach(([id,val])=>{const el=document.getElementById(id);if(el&&v.contains(el)&&el.value!==val)el.value=val});
   Object.entries(st.radios).forEach(([n,val])=>{v.querySelectorAll(`input[type="radio"][name="${n}"]`).forEach(r=>{r.checked=r.value===val})});
+  if(st.checks)v.querySelectorAll('input[type="checkbox"][name="jSecs"]').forEach(el=>{if(el.value in st.checks)el.checked=st.checks[el.value]});
   if(st.focus){let el=null;
     if(st.focus.id)el=document.getElementById(st.focus.id);
     else if(st.focus.p&&st.focus.row>=0){const tr=document.querySelectorAll("#ptBody tr")[st.focus.row];el=tr&&tr.querySelector(`[data-p="${st.focus.p}"]`)}
@@ -508,6 +511,10 @@ function rrfForm(j,edit){
    </div></div>`;
 }
 const splitNames=v=>[...new Set(String(v||"").split(/\s*(?:\/|,|;|&|\band\b)\s*/i).map(x=>x.trim()).filter(Boolean))];
+const secList=v=>{let r=" / "+String(v||"").replace(/\s*,\s*/g," / ")+" / ";const out=[];[...SECTIONS].sort((a,b)=>b.length-a.length).forEach(x=>{const k=" / "+x.toLowerCase()+" / ";const ix=r.toLowerCase().indexOf(k);if(ix>=0){out.push([ix,x]);r=r.slice(0,ix)+" / "+" ".repeat(k.length-6)+" / "+r.slice(ix+k.length)}});r.split("/").map(x=>x.trim()).filter(Boolean).forEach(x=>out.push([r.indexOf(x),x]));return out.sort((a,b)=>a[0]-b[0]).map(x=>x[1]).filter((x,i,a)=>a.indexOf(x)===i)};
+function secPicker(v){const cur=secList(v);const all=[...SECTIONS,...cur.filter(x=>!SECTIONS.includes(x))];
+  return `<div class="secPick" id="jSecBox"><span class="sm mut">Section/s — tick all that will inspect and work:</span>${all.map(s=>`<label class="secCk"><input type="checkbox" name="jSecs" value="${esc(s)}" ${cur.includes(s)?"checked":""}> ${esc(s)}</label>`).join("")}</div>`}
+function secVal(root){return [...(root||document).querySelectorAll('input[name="jSecs"]:checked')].map(x=>x.value).join(", ")}
 function inspPicker(v){
   const names=splitNames(v);
   return `<input type="hidden" id="jInsp" value="${esc(names.join(" / "))}"><div class="chips" id="inspChips">${chipsHTML(names)}</div>
@@ -570,7 +577,7 @@ function joForm(j,edit){
    <table class="jo"><tbody>
     <tr><td colspan="2" style="width:60%"><span class="lab">Equipment/Facility Name:</span>${esc(j.equipment)}</td><td><span class="lab">Job Order No.:</span><b style="color:#a3242f;font-size:16px">${esc(j.joNo||S.settings.joPrefix+" "+String(S.settings.nextJO).padStart(6,"0")+" (next)")}</b></td></tr>
     <tr><td colspan="2"><span class="lab">Equipment/Facility ID:</span>${F("jEqId",j.equipmentId,e("eqid"),"Unit ID / plate")}</td><td><span class="lab">Date:</span>${e("date")?F("jDate",toDateInput(j.joDate),1,"","date"):esc(fmtD(j.joDate))}</td></tr>
-    <tr><td colspan="2"><span class="lab">Driver's Operator's/User's Name</span>${esc(j.operator)}</td><td><span class="lab">Inspected and Conducted by:</span>${e("insp")?`<select id="jSec"><option value="">Section…</option>${SECTIONS.map(s=>`<option ${j.section===s?"selected":""}>${s}</option>`).join("")}</select>${inspPicker(j.inspectedBy)}`:`${esc(j.inspectedBy)}${j.section?`<div class="sm">(${esc(j.section)})</div>`:""}`}</td></tr>
+    <tr><td colspan="2"><span class="lab">Driver's Operator's/User's Name</span>${esc(j.operator)}</td><td><span class="lab">Inspected and Conducted by:</span>${e("insp")?`${secPicker(j.section)}${inspPicker(j.inspectedBy)}`:`${esc(j.inspectedBy)}${j.section?`<div class="sm">(${esc(j.section)})</div>`:""}`}</td></tr>
     <tr><td colspan="2" class="big" style="width:55%"><span class="lab">Initial Diagnosis</span>${T("jDiag",j.initialDiagnosis,e("diag"),"Diagnosis relayed by motorpool personnel")}</td><td class="big"><span class="lab">Details of Work Done:</span>${e("work")?T("jWork",j.detailsOfWork,1,"Work done as reported by motorpool personnel"):`<div class="pre">${esc((j.detailsOfWork||"")+persTxt+partsTxt)}</div>`}</td></tr>
     <tr><td colspan="2" style="text-align:center">${e("type")?`<label><input type="radio" name="jType" value="in-house" ${j.repairType!=="outsourced"?"checked":""} style="width:auto"> in house repair</label>`:`${ck(j.repairType==="in-house")}in house repair`}</td><td style="text-align:center">${e("type")?`<label><input type="radio" name="jType" value="outsourced" ${j.repairType==="outsourced"?"checked":""} style="width:auto"> outsourced repair</label>`:`${ck(j.repairType==="outsourced")}outsourced repair`}</td></tr>
     <tr><td colspan="2"><span class="lab">DATE &amp; TIME STARTED:</span>${e("start")?F("jStart",toLocalInput(j.dateStarted),1,"","datetime-local"):esc(fmtDT(j.dateStarted))}</td><td><span class="lab">DATE &amp; TIME COMPLETED:</span>${e("done")?F("jDone",toLocalInput(j.dateCompleted||Date.now()),1,"","datetime-local"):esc(fmtDT(j.dateCompleted))}</td></tr>
@@ -694,7 +701,7 @@ function actionPanel(j){
   if(r==="MGR"&&s==="JO_CREATED"){h="Job Order is waiting for your approval";b=`<button class="btn p" data-act="approve">Approve Job Order</button><button class="btn d" data-act="returnJO">Return for revision</button>`;if(dtab!=="jo")b+=`<button class="btn" data-dtab="jo">Review Job Order</button>`}
   if(r==="WH"&&s==="WAITING_PARTS"){h="Waiting for purchased parts — enter the arrival date when they come in";b=`<button class="btn p" data-act="saveArrival">Save arrival dates</button>`;if(dtab!=="parts")b+=`<button class="btn" data-dtab="parts">Open parts list</button>`}
   if(r==="WH"&&s==="FOR_ISSUANCE"){h="Input the parts issued for this Job Order";b=`<button class="btn p" data-act="issue">Parts issued — release to repair</button><button class="btn" data-act="partial">Save partial issuance</button><button class="btn d" data-act="forPurchase">Not in stock — put on hold</button>`;if(dtab!=="parts")b+=`<button class="btn" data-dtab="parts">Open parts list</button>`}
-  const common=(r==="SPEC"&&s!=="CANCELLED"?`<button class="btn" data-act="addJO" title="Open a separate Job Order for another motorpool section">+ Job Order for another section</button>`:"")+`<button class="btn" data-act="note">Add remark</button>`;
+  const common=(r==="SPEC"&&["JO_CREATED","APPROVED","FOR_ISSUANCE","WAITING_PARTS","IN_REPAIR"].includes(s)?`<button class="btn" data-act="editSecs" title="Add another section and its inspectors to this Job Order">+ Add section to this JO</button>`:"")+(r==="SPEC"&&s!=="CANCELLED"?`<button class="btn" data-act="addJO" title="Open a separate Job Order for another motorpool section">+ Job Order for another section</button>`:"")+`<button class="btn" data-act="note">Add remark</button>`;
   if(!h)return `<div class="row" style="margin:10px 0"><span class="mut sm">${ST[s].o?`Waiting for: ${esc(ROLES[ST[s].o])} — ${esc(ST[s].d)}`:esc(ST[s].d)}</span><span style="flex:1"></span>${common}</div>`;
   return `<div class="act" style="margin-top:12px"><h3>${esc(h)}</h3><div class="row">${b}${common}</div></div>`;
 }
@@ -709,12 +716,12 @@ function addLog(j,action,to,note=""){j.log.push({at:Date.now(),by:me.name,byId:m
 /* ===================== ROLE PERMISSIONS ===================== */
 /* Each action belongs to one role only, and only at its own step of the flow. */
 const PERM={submitReq:["REQ"],saveReq:["REQ"],cancelReq:["REQ"],confirm:["REQ"],reopen:["REQ"],
-  createJO:["SPEC"],addJO:["SPEC"],reqParts:["MGR"],addNew:["MGR"],rmNew:["MGR"],sendAddl:["MGR"],cancelAddl:["MGR"],submitParts:["MGR"],noParts:["MGR"],addPart:["MGR"],rmPart:["MGR"],complete:["MGR"],
+  createJO:["SPEC"],addJO:["SPEC"],editSecs:["SPEC"],saveSecs:["SPEC"],reqParts:["MGR"],addNew:["MGR"],rmNew:["MGR"],sendAddl:["MGR"],cancelAddl:["MGR"],submitParts:["MGR"],noParts:["MGR"],addPart:["MGR"],rmPart:["MGR"],complete:["MGR"],
   approve:["MGR"],returnJO:["MGR"],issue:["WH"],partial:["WH"],forPurchase:["WH"],saveArrival:["WH"],
   editUser:["MGR"],saveUser:["MGR"],delUser:["MGR"],delUserOk:["MGR"],saveSet:["MGR"],saveRates:["MGR"],backup:["MGR"],resetAll:["MGR"],resetOk:["MGR"],clearSample:["MGR"],clearOk:["MGR"],
   addBU:["MGR"],saveBU:["MGR"],renameBU:["MGR"],saveRename:["MGR"],delBU:["MGR"]};
 const STEP={saveReq:["REQUESTED"],cancelReq:["REQUESTED"],confirm:["COMPLETED"],reopen:["COMPLETED"],
-  createJO:["REQUESTED","RETURNED"],addJO:["REQUESTED","JO_CREATED","RETURNED","APPROVED","FOR_ISSUANCE","IN_REPAIR","COMPLETED","CLOSED"],reqParts:["IN_REPAIR"],addNew:["IN_REPAIR"],rmNew:["IN_REPAIR"],sendAddl:["IN_REPAIR"],cancelAddl:["IN_REPAIR"],submitParts:["APPROVED"],noParts:["APPROVED"],addPart:["APPROVED"],rmPart:["APPROVED"],complete:["IN_REPAIR"],
+  createJO:["REQUESTED","RETURNED"],editSecs:["JO_CREATED","APPROVED","FOR_ISSUANCE","WAITING_PARTS","IN_REPAIR"],saveSecs:["JO_CREATED","APPROVED","FOR_ISSUANCE","WAITING_PARTS","IN_REPAIR"],addJO:["REQUESTED","JO_CREATED","RETURNED","APPROVED","FOR_ISSUANCE","IN_REPAIR","COMPLETED","CLOSED"],reqParts:["IN_REPAIR"],addNew:["IN_REPAIR"],rmNew:["IN_REPAIR"],sendAddl:["IN_REPAIR"],cancelAddl:["IN_REPAIR"],submitParts:["APPROVED"],noParts:["APPROVED"],addPart:["APPROVED"],rmPart:["APPROVED"],complete:["IN_REPAIR"],
   approve:["JO_CREATED"],returnJO:["JO_CREATED"],issue:["FOR_ISSUANCE"],partial:["FOR_ISSUANCE"],forPurchase:["FOR_ISSUANCE"],saveArrival:["WAITING_PARTS"]};
 function allowed(a,j){
   if(PERM[a]&&!PERM[a].includes(me.role))return false;
@@ -774,7 +781,7 @@ async function doAct(a,arg){
     inspFlush();
     if(!val("jDiag")||!val("jInsp"))return toast("Initial diagnosis and at least one personnel (inspected/conducted by) are required.");
     const resub=j.status==="RETURNED";
-    Object.assign(j,{equipmentId:val("jEqId"),joDate:fromDateInput(val("jDate")),section:val("jSec"),inspectedBy:val("jInsp"),initialDiagnosis:val("jDiag"),repairType:(document.querySelector('input[name="jType"]:checked')||{}).value||"in-house",dateStarted:val("jStart")?new Date(val("jStart")).getTime():Date.now(),joPreparedBy:me.name});
+    Object.assign(j,{equipmentId:val("jEqId"),joDate:fromDateInput(val("jDate")),section:secVal(),inspectedBy:val("jInsp"),initialDiagnosis:val("jDiag"),repairType:(document.querySelector('input[name="jType"]:checked')||{}).value||"in-house",dateStarted:val("jStart")?new Date(val("jStart")).getTime():Date.now(),joPreparedBy:me.name});
     if(!j.joNo){j.joNo=S.settings.joPrefix+" "+String(S.settings.nextJO).padStart(6,"0");S.settings.nextJO++;await Store.saveSettings()}
     addLog(j,resub?"RESUBMIT":"JO","JO_CREATED");await Store.saveJob(j);toast(`${j.joNo} sent to the Maintenance Manager.`);return render();
   }
@@ -849,6 +856,10 @@ async function doAct(a,arg){
   }
   if(a==="confirm"){j.joAcceptedBy=me.name;j.acceptedAt=Date.now();addLog(j,"CONFIRM","CLOSED");await Store.saveJob(j);toast("Job closed. Thank you.");return render()}
   if(a==="reopen")return ask("Reopen job","What is still wrong?",true,async n=>{addLog(j,"REOPEN","IN_REPAIR",n);j.dateCompleted=null;await Store.saveJob(j);render()});
+  if(a==="editSecs"){modal(`<h3>Sections for ${esc(j.joNo||"this Job Order")}</h3>${secPicker(j.section)}<label style="margin-top:10px">Inspected and conducted by</label>${inspPicker(j.inspectedBy)}<div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="close">Cancel</button><button class="btn p" data-act="saveSecs">Save sections</button></div>`);return}
+  if(a==="saveSecs"){inspFlush();const box=$("#mbox");const ns=secVal(box);if(!ns)return toast("Tick at least one section.");const ni=val("jInsp");
+    const os=j.section||"",oi=j.inspectedBy||"";if(ns===os&&ni===oi){closeModal();return toast("No changes.")}
+    j.section=ns;j.inspectedBy=ni;addLog(j,"SECTIONS",null,`Sections: ${ns}${ni?` · Inspected/conducted by: ${ni}`:""}`);await Store.saveJob(j);closeModal();toast("Sections updated.");return render()}
   if(a==="note")return ask("Add remark","Remark",true,async n=>{addLog(j,"NOTE",null,n);await Store.saveJob(j);render()});
   return settingsAct(a,arg);
 }
@@ -913,7 +924,7 @@ function runReport(){
   const segs=[["Request → Job Order","REQUEST",["JO"]],["Job Order → Approval","JO",["APPROVE"]],["Approval → Parts listed","APPROVE",["PARTS","NOPARTS"]],["Parts listed → Issued","PARTS",["ISSUE"]],["For purchase → Parts arrived","FOR_PURCHASE",["ARRIVED"]],["Issued / started → Completed","ISSUE",["COMPLETE"]],["Completed → Confirmed","COMPLETE",["CONFIRM"]],["Total: Request → Job done","REQUEST",["CONFIRM"]]];
   const segRows=segs.map(([l,x,y])=>[l,avg(closed.map(j=>seg(j,x,y)))]);
   const byBU={};ev.filter(l=>l.action==="REQUEST").forEach(l=>byBU[l.j.bu]=(byBU[l.j.bu]||0)+1);
-  const bySec={};ev.filter(l=>l.action==="COMPLETE").forEach(l=>{const s=l.j.section||"Unassigned";bySec[s]=(bySec[s]||0)+1});
+  const bySec={};ev.filter(l=>l.action==="COMPLETE").forEach(l=>{const L=secList(l.j.section);(L.length?L:["Unassigned"]).forEach(s=>{bySec[s]=(bySec[s]||0)+1})});
   const byUser={};ev.forEach(l=>byUser[l.by]=(byUser[l.by]||0)+1);
   const buckets=[];
   if(R.type==="day"){for(let h=0;h<24;h+=3)buckets.push({l:pad(h)+":00",a:R.a+h*3600000,b:R.a+(h+3)*3600000})}
