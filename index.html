@@ -1,8 +1,11 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>EMR Corrective Maintenance</title>
 <style>
 /* VOICE: plain, firm, workshop-office; Bigben house style
@@ -51,6 +54,7 @@ table{border-collapse:collapse;width:100%}th,td{padding:8px 10px;border-bottom:1
     <div class="err" id="lgErr"></div>
     <button class="btn p" style="width:100%;margin-top:6px">Sign in</button>
     <p class="mut sm" id="lgMode" style="margin:14px 0 0"></p>
+    <p class="mut sm" id="lgVer" style="margin:6px 0 0"></p>
   </form>
 </section>
 
@@ -204,6 +208,7 @@ table.rt td.hi{color:var(--bad);font-weight:700}table.rt td.av{color:light-dark(
 .wsTbl{width:calc(100% - 4px);border-collapse:collapse;font-size:13px;color:#000}.wsTbl th,.wsTbl td{border:1.5px solid #000;padding:3px 6px;height:20px;color:#000}.wsTbl th{font-size:14px;background:#fff}.wsTbl td:first-child{text-align:center}.wsRem{vertical-align:top;font-style:italic}.wsTbl tfoot td{text-align:left!important}
 .wsFoot{display:grid;grid-template-columns:.8fr 1.2fr 1fr;gap:16px;margin-top:12px;font-size:12.5px}.wsFoot .fl{margin:6px 0}
 </style>
+<style>#verBar{position:fixed;top:0;left:0;right:0;z-index:90;background:#C9A227;color:#000;font-family:Arial,sans-serif;font-weight:700;padding:8px 14px;display:flex;gap:12px;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.25)}@media print{#verBar{display:none!important}}</style>
 <div id="printArea"></div>
 
 <script>
@@ -353,6 +358,7 @@ function renderLogin(){
   const sel=$("#lgUser");const cur=sel.value;
   sel.innerHTML=S.users.map(u=>`<option value="${esc(u.id)}">${esc(u.name)} — ${esc(ROLES[u.role])}${u.role==="REQ"?" ("+esc(u.bu)+")":""}</option>`).join("");
   if(cur)sel.value=cur;
+  $("#lgVer").textContent="System version "+APP_VER;
   $("#lgMode").textContent = Store.mode==="local" ? "Demo mode: data is kept in this browser only. Sample passwords — Requesters 1111/2222/3333/4444, Specialist 5555, Manager EMR6767, Warehouse 7777." : "Live mode: connected to Firebase.";
 }
 $("#loginForm").addEventListener("submit",async e=>{
@@ -1121,6 +1127,15 @@ async function settingsAct(a,arg){
 }
 document.addEventListener("change",e=>{if(e.target.id==="restore"&&e.target.files[0]){if(!me||me.role!=="MGR")return toast("Only the Maintenance Manager can restore backups.");const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d.users||!d.jobs)throw 0;await Store.replaceAll(d);toast("Backup restored.");render()}catch(x){toast("Not a valid backup file.")}};r.readAsText(e.target.files[0])}});
 
+/* ===================== VERSION CHECK ===================== */
+const APP_VER="2026.12.10-2";
+async function checkVersion(){
+  if(location.protocol==="file:")return;
+  try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const APP_VER="([^"]+)"/);
+    if(m&&m[1]!==APP_VER&&!$("#verBar")){const d=document.createElement("div");d.id="verBar";d.innerHTML=`A newer version of the system is available (${esc(m[1])}). <button class="btn p" onclick="location.reload()">Update now</button>`;document.body.appendChild(d)}}catch(e){}
+}
+setTimeout(checkVersion,4000);setInterval(checkVersion,5*60*1000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVersion()});
 /* ===================== WITHDRAWAL SLIP (F-IM-2.1a) & RETURNS OF EXCESS PARTS ===================== */
 const WS_DEF={wsPrefix:"CW",nextWS:38016,nextRT:1,issuing:"Central Warehouse"};
 function WSS(){return{...WS_DEF,...(S.settings.wsCfg||{})}}
