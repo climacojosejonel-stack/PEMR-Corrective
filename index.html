@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -209,6 +209,7 @@ table.rt td.hi{color:var(--bad);font-weight:700}table.rt td.av{color:light-dark(
 .wsFoot{display:grid;grid-template-columns:.8fr 1.2fr 1fr;gap:16px;margin-top:12px;font-size:12.5px}.wsFoot .fl{margin:6px 0}
 </style>
 <style>#verBar{position:fixed;top:0;left:0;right:0;z-index:90;background:#C9A227;color:#000;font-family:Arial,sans-serif;font-weight:700;padding:8px 14px;display:flex;gap:12px;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.25)}@media print{#verBar{display:none!important}}</style>
+<style>#offBar{position:fixed;left:0;right:0;bottom:0;z-index:95;background:#b00020;color:#fff;font-family:Arial,sans-serif;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;box-shadow:0 -2px 10px rgba(0,0,0,.35)}#offBar .sm{opacity:.9}#offBar .btn{background:#fff;color:#b00020}body.offline #chatBtn{bottom:90px}@media print{#offBar{display:none!important}}</style>
 <div id="printArea"></div>
 
 <script>
@@ -289,7 +290,7 @@ const Store = {
       this.persist();
     }
   },
-  persist(){if(this.mode==="local"){try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(e){toast("Browser storage is full — remove some photos or export a backup.")}}},
+  persist(){if(this.mode==="local"&&FIREBASE_CONFIG===null){try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(e){toast("Browser storage is full — remove some photos or export a backup.")}}},
   async saveJob(j){const i=S.jobs.findIndex(x=>x.id===j.id);if(i<0)S.jobs.push(j);else S.jobs[i]=j;if(fb)await fb.collection("cm_jobs").doc(j.id).set(j);this.persist()},
   async savePhoto(p){S.photos.push(p);if(fb)await fb.collection("cm_photos").doc(p.id).set(p);this.persist()},
   async saveUser(u){const i=S.users.findIndex(x=>x.id===u.id);if(i<0)S.users.push(u);else S.users[i]=u;if(fb)await fb.collection("cm_users").doc(u.id).set(u);this.persist()},
@@ -297,7 +298,7 @@ const Store = {
   async saveSettings(){if(fb)await fb.collection("cm_settings").doc("main").set(S.settings);this.persist()},
   async replaceAll(data){S=data;if(fb){for(const j of S.jobs)await fb.collection("cm_jobs").doc(j.id).set(j);for(const p of S.photos)await fb.collection("cm_photos").doc(p.id).set(p);for(const u of S.users)await fb.collection("cm_users").doc(u.id).set(u);await this.saveSettings()}this.persist()}
 };
-function loadScript(src){return new Promise((r,j)=>{const s=document.createElement("script");s.src=src;s.onload=r;s.onerror=j;document.head.appendChild(s)})}
+function loadScript(src){return new Promise((r,j)=>{const s=document.createElement("script");s.src=src;s.onload=r;s.onerror=()=>j(new Error("could not load Firebase from www.gstatic.com — blocked by the network or browser"));document.head.appendChild(s)})}
 
 async function seedData(withSamples){
   const users=[
@@ -359,7 +360,7 @@ function renderLogin(){
   sel.innerHTML=S.users.map(u=>`<option value="${esc(u.id)}">${esc(u.name)} — ${esc(ROLES[u.role])}${u.role==="REQ"?" ("+esc(u.bu)+")":""}</option>`).join("");
   if(cur)sel.value=cur;
   $("#lgVer").textContent="System version "+APP_VER;
-  $("#lgMode").textContent = Store.mode==="local" ? "Demo mode: data is kept in this browser only. Sample passwords — Requesters 1111/2222/3333/4444, Specialist 5555, Manager EMR6767, Warehouse 7777." : "Live mode: connected to Firebase.";
+  $("#lgMode").textContent = Store.mode==="offline" ? "⚠ Not connected to Firebase — sample data only, nothing will be saved online." : Store.mode==="local" ? "Demo mode: data is kept in this browser only. Sample passwords — Requesters 1111/2222/3333/4444, Specialist 5555, Manager EMR6767, Warehouse 7777." : "Live mode: connected to Firebase.";
 }
 $("#loginForm").addEventListener("submit",async e=>{
   e.preventDefault();
@@ -1078,7 +1079,7 @@ function vSettings(){
     <label class="sm" style="font-weight:700">Job Order prefix</label><input id="sPre" value="${esc(S.settings.joPrefix)}">
     <label class="sm" style="font-weight:700;display:block;margin-top:10px">Next Job Order number</label><input id="sNext" type="number" value="${esc(S.settings.nextJO)}">
     <button class="btn p" data-act="saveSet" style="margin-top:10px">Save</button></div>
-   <div class="card"><h2 class="h2">Data</h2><p class="sm">Storage: <b>${Store.mode==="local"?"Demo — this browser only":"Firebase (shared)"}</b>. Records: ${S.jobs.length} · Photos: ${S.photos.length}</p>
+   <div class="card"><h2 class="h2">Data</h2><p class="sm">Storage: <b>${Store.mode==="local"?"Demo — this browser only":Store.mode==="offline"?"NOT CONNECTED — nothing is saved":"Firebase (shared)"}</b>. Records: ${S.jobs.length} · Photos: ${S.photos.length}</p>
     <div class="row"><button class="btn" data-act="backup">Download backup (JSON)</button><label class="btn">Restore backup<input type="file" id="restore" accept=".json" class="hide"></label></div>
     ${S.settings.sample?`<button class="btn d" data-act="clearSample" style="margin-top:10px">Remove sample records</button>`:""}
     <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><b class="sm">Start fresh</b><p class="sm mut" style="margin:4px 0 8px">Deletes every request, Job Order and photo, and restarts REF and Job Order numbering. Users, passwords and business units stay.</p><button class="btn d" data-act="resetAll">Reset all transactions</button></div>
@@ -1128,7 +1129,7 @@ async function settingsAct(a,arg){
 document.addEventListener("change",e=>{if(e.target.id==="restore"&&e.target.files[0]){if(!me||me.role!=="MGR")return toast("Only the Maintenance Manager can restore backups.");const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d.users||!d.jobs)throw 0;await Store.replaceAll(d);toast("Backup restored.");render()}catch(x){toast("Not a valid backup file.")}};r.readAsText(e.target.files[0])}});
 
 /* ===================== VERSION CHECK ===================== */
-const APP_VER="2026.12.10-2";
+const APP_VER="2026.12.10-3";
 async function checkVersion(){
   if(location.protocol==="file:")return;
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const APP_VER="([^"]+)"/);
@@ -1360,7 +1361,12 @@ window.addEventListener("storage",e=>{if(e.key===LS_KEY&&Store.mode==="local"){t
 /* ===================== START ===================== */
 (async()=>{
   $("#lgLogo").src=LOGO;
-  try{await Store.init()}catch(e){console.error(e);toast("Could not connect to Firebase — running in demo mode.");Store.mode="local";fb=null;S=await seedData(true)}
+  let initErr=null;
+  try{await Promise.race([Store.init(),new Promise((_,rej)=>setTimeout(()=>rej(new Error("No reply from Firebase after 20 seconds")),20000))])}
+  catch(e){console.error(e);initErr=e;Store.mode="offline";fb=null;S=await seedData(true);S.chat=[]}
+  if(initErr){const why=String(initErr.code||initErr.message||initErr).slice(0,160);const d=document.createElement("div");d.id="offBar";
+    d.innerHTML=`<b>⚠ NOT CONNECTED to the online database.</b> You are seeing sample data only — anything entered here will NOT be saved or seen by others. <span class="sm">Reason: ${esc(why)}. A company-managed ("Work") Chrome profile, firewall or ad-blocker can block Firebase — try another browser or profile.</span> <button class="btn" onclick="location.reload()">Retry</button>`;
+    document.body.appendChild(d);document.body.classList.add("offline")}
   renderLogin();
   let id=null;try{id=sessionStorage.getItem("emr_cm_me")}catch(e){}
   const u=id&&S.users.find(x=>x.id===id);
