@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -590,7 +590,7 @@ function joForm(j,edit){
    <div class="ph"><img src="${LOGO}" alt="Big Ben"><div class="tt">JOB ORDER<span class="cd">F-MT-2.2<br>Rev. 0 01/29/2024</span></div></div>
    <div class="sm" style="margin-bottom:4px"><b>${esc(j.bu)}</b> · Request REF ${esc(j.refNo)}</div>
    <table class="jo"><tbody>
-    <tr><td colspan="2" style="width:60%"><span class="lab">Equipment/Facility Name:</span>${esc(j.equipment)}</td><td><span class="lab">Job Order No.:</span><b style="color:#a3242f;font-size:16px">${esc(j.joNo||S.settings.joPrefix+" "+String(S.settings.nextJO).padStart(6,"0")+" (next)")}</b></td></tr>
+    <tr><td colspan="2" style="width:60%"><span class="lab">Equipment/Facility Name:</span>${esc(j.equipment)}</td><td><span class="lab">Job Order No.:</span><b style="color:#a3242f;font-size:16px">${esc(j.joNo||joPreview(j.bu)+" (next)")}</b></td></tr>
     <tr><td colspan="2"><span class="lab">Equipment/Facility ID:</span>${F("jEqId",j.equipmentId,e("eqid"),"Unit ID / plate")}</td><td><span class="lab">Date:</span>${e("date")?F("jDate",toDateInput(j.joDate),1,"","date"):esc(fmtD(j.joDate))}</td></tr>
     <tr><td colspan="2"><span class="lab">Driver's Operator's/User's Name</span>${esc(j.operator)}</td><td><span class="lab">Inspected and Conducted by:</span>${e("insp")?`${secPicker(j.section)}${inspPicker(j.inspectedBy)}`:`${esc(j.inspectedBy)}${j.section?`<div class="sm">(${esc(j.section)})</div>`:""}`}</td></tr>
     <tr><td colspan="2" class="big" style="width:55%"><span class="lab">Initial Diagnosis</span>${T("jDiag",j.initialDiagnosis,e("diag"),"Diagnosis relayed by motorpool personnel")}</td><td class="big"><span class="lab">Details of Work Done:</span>${e("work")?T("jWork",j.detailsOfWork,1,"Work done as reported by motorpool personnel"):`<div class="pre">${esc((j.detailsOfWork||"")+persTxt+partsTxt)}</div>`}</td></tr>
@@ -809,7 +809,7 @@ async function doAct(a,arg){
     if(!val("jDiag")||!val("jInsp"))return toast("Initial diagnosis and at least one personnel (inspected/conducted by) are required.");
     const resub=j.status==="RETURNED";
     Object.assign(j,{equipmentId:val("jEqId"),joDate:fromDateInput(val("jDate")),section:secVal(),inspectedBy:val("jInsp"),initialDiagnosis:val("jDiag"),repairType:(document.querySelector('input[name="jType"]:checked')||{}).value||"in-house",dateStarted:val("jStart")?new Date(val("jStart")).getTime():Date.now(),joPreparedBy:me.name});
-    if(!j.joNo){j.joNo=S.settings.joPrefix+" "+String(S.settings.nextJO).padStart(6,"0");S.settings.nextJO++;await Store.saveSettings()}
+    if(!j.joNo){j.joNo=await takeJoNo(j.bu)}
     addLog(j,resub?"RESUBMIT":"JO","JO_CREATED");await Store.saveJob(j);toast(`${j.joNo} sent to the Maintenance Manager.`);return render();
   }
   if(a==="addJO"){
@@ -1076,8 +1076,11 @@ function vSettings(){
   ${ratesCard()}
   <div class="grid2" style="margin-top:16px">
    <div class="card"><h2 class="h2">Numbering</h2>
-    <label class="sm" style="font-weight:700">Job Order prefix</label><input id="sPre" value="${esc(S.settings.joPrefix)}">
-    <label class="sm" style="font-weight:700;display:block;margin-top:10px">Next Job Order number</label><input id="sNext" type="number" value="${esc(S.settings.nextJO)}">
+    <p class="sm" style="margin-top:0">BBC requests get <b>BBC</b> Job Order numbers. All other business units (RMC, Asphalt, Logistics, RMP, SCM…) get <b>BBB</b>. Each has its own running number.</p>
+    <div class="row" style="gap:10px;align-items:flex-end"><div style="flex:1"><label class="sm" style="font-weight:700">BBB prefix</label><input id="sPre" value="${esc(S.settings.joPrefix||"BBB")}"></div><div style="flex:1"><label class="sm" style="font-weight:700">Next BBB number</label><input id="sNext" type="number" value="${esc(S.settings.nextJO)}"></div></div>
+    <p class="sm mut" style="margin:2px 0 8px">Next: ${esc(joPreview(""))}</p>
+    <div class="row" style="gap:10px;align-items:flex-end"><div style="flex:1"><label class="sm" style="font-weight:700">BBC prefix</label><input id="sPreC" value="${esc(S.settings.joPrefixBBC||"BBC")}"></div><div style="flex:1"><label class="sm" style="font-weight:700">Next BBC number</label><input id="sNextC" type="number" value="${esc(S.settings.nextJOBBC??JO_BBC_START)}"></div></div>
+    <p class="sm mut" style="margin:2px 0 0">Next: ${esc(joPreview("BBC"))}</p>
     <button class="btn p" data-act="saveSet" style="margin-top:10px">Save</button></div>
    <div class="card"><h2 class="h2">Data</h2><p class="sm">Storage: <b>${Store.mode==="local"?"Demo — this browser only":Store.mode==="offline"?"NOT CONNECTED — nothing is saved":"Firebase (shared)"}</b>. Records: ${S.jobs.length} · Photos: ${S.photos.length}</p>
     <div class="row"><button class="btn" data-act="backup">Download backup (JSON)</button><label class="btn">Restore backup<input type="file" id="restore" accept=".json" class="hide"></label></div>
@@ -1096,7 +1099,7 @@ async function settingsAct(a,arg){
   if(a==="delUser"){modal(`<h3>Remove this user?</h3><p>Their past log entries stay.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Cancel</button><button class="btn d" data-act="delUserOk" data-arg="${esc(arg)}">Remove</button></div>`);return}
   if(a==="delUserOk"){await Store.delUser(arg);closeModal();return render()}
   if(a==="saveRates"){const R={};document.querySelectorAll("[data-rate]").forEach(i=>{if(i.value!=="")R[i.dataset.rate]=Number(i.value)});const nn=val("nrName");if(nn)R[nn]=Number(val("nrRate")||0);S.settings.rates=R;await Store.saveSettings();toast("Mechanic rates saved.");return render()}
-  if(a==="saveSet"){S.settings.joPrefix=val("sPre")||"BBB";S.settings.nextJO=Number(val("sNext"))||S.settings.nextJO;await Store.saveSettings();toast("Settings saved.");return render()}
+  if(a==="saveSet"){S.settings.joPrefix=(val("sPre")||"BBB").toUpperCase();S.settings.nextJO=Number(val("sNext"))||S.settings.nextJO;S.settings.joPrefixBBC=(val("sPreC")||"BBC").toUpperCase();S.settings.nextJOBBC=Number(val("sNextC"))||S.settings.nextJOBBC||JO_BBC_START;await Store.saveSettings();toast("Settings saved.");return render()}
   if(a==="addBU"){const fixed=arg||"";modal(`<h3>${fixed?"Add requester to "+esc(fixed):"Add business unit"}</h3>${fixed?"":`<label>Business unit name</label><input id="bN" placeholder="e.g. GWS, CPS, Feedmix">`}<label>Requester name</label><input id="bR" placeholder="e.g. GWS Requester or the person's name"><label>Requester password</label><input id="bP" type="password" autocomplete="new-password"><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="close">Cancel</button><button class="btn p" data-act="saveBU" data-arg="${esc(fixed)}">Save</button></div>`);return}
   if(a==="saveBU"){const b=arg||val("bN");if(!b)return toast("Business unit name is required.");if(!arg&&(S.settings.bus||[]).some(x=>x.toLowerCase()===b.toLowerCase()))return toast("That business unit already exists.");if(!val("bR"))return toast("Requester name is required.");if(val("bP").length<4)return toast("Password must be at least 4 characters.");
     if(!arg){S.settings.bus=[...(S.settings.bus||[]),b];S.settings.refSeq={...(S.settings.refSeq||{}),[b]:0};await Store.saveSettings()}
@@ -1110,7 +1113,7 @@ async function settingsAct(a,arg){
   if(a==="delBU"){if(S.jobs.some(j=>j.bu===arg))return toast("This unit has records and cannot be removed.");S.settings.bus=S.settings.bus.filter(x=>x!==arg);await Store.saveSettings();for(const u of S.users.filter(u=>u.role==="REQ"&&u.bu===arg))await Store.delUser(u.id);toast(`${arg} removed.`);return render()}
   if(a==="backup"){const b=new Blob([JSON.stringify(S)],{type:"application/json"});const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download=`CM_backup_${toDateInput()}.json`;document.body.appendChild(l);l.click();l.remove();return}
   if(a==="resetAll"){modal(`<h3>Reset all transactions?</h3><p>This permanently deletes <b>${S.jobs.length} records</b> and <b>${S.photos.length} photos</b> for every user. Download a backup first if you may need them. Users, passwords and business units stay.</p>
-    <label for="rsNext">First Job Order number after reset</label><input id="rsNext" type="number" value="1"><p class="sm mut" style="margin:4px 0 0">Shows as ${esc(S.settings.joPrefix||"BBB")} 000001 when set to 1.</p>
+    <label for="rsNext">First Job Order number after reset</label><input id="rsNext" type="number" value="1"><p class="sm mut" style="margin:4px 0 0">Both BBB and BBC restart from this number (e.g. BBB 000001 and BBC 000001 when set to 1).</p>
     <label for="rsType">Type RESET to confirm</label><input id="rsType" autocomplete="off">
     <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="close">Cancel</button><button class="btn d" data-act="resetOk">Delete everything</button></div>`);return}
   if(a==="resetOk"){
@@ -1119,9 +1122,9 @@ async function settingsAct(a,arg){
     const jobs=[...S.jobs],photos=[...S.photos];closeModal();toast("Deleting records…");
     try{if(fb){for(const x of jobs)await fb.collection("cm_jobs").doc(x.id).delete();for(const x of photos)await fb.collection("cm_photos").doc(x.id).delete()}}
     catch(e){return toast("Reset stopped: "+(e.code||e.message)+". Check the Firestore rules, then try again.")}
-    S.jobs=[];S.photos=[];S.settings.sample=false;S.settings.nextJO=first;S.settings.refSeq=Object.fromEntries((S.settings.bus||[]).map(b=>[b,0]));
+    S.jobs=[];S.photos=[];S.settings.sample=false;S.settings.nextJO=first;S.settings.nextJOBBC=first;S.settings.refSeq=Object.fromEntries((S.settings.bus||[]).map(b=>[b,0]));
     await Store.saveSettings();Store.persist();partsDraft=null;addlDraft=null;addlMode=null;openId=null;view="dash";
-    toast(`All transactions cleared. Next Job Order: ${S.settings.joPrefix||"BBB"} ${String(first).padStart(6,"0")}; REF numbers restart at 001.`);return render();
+    toast(`All transactions cleared. Next Job Orders: ${joPreview("")} and ${joPreview("BBC")}; REF numbers restart at 001.`);return render();
   }
   if(a==="clearSample"){modal(`<h3>Remove sample records?</h3><p>All current records and photos will be deleted so you can start clean. Users and passwords stay.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Cancel</button><button class="btn d" data-act="clearOk">Remove</button></div>`);return}
   if(a==="clearOk"){if(fb){for(const j of S.jobs)await fb.collection("cm_jobs").doc(j.id).delete();for(const p of S.photos)await fb.collection("cm_photos").doc(p.id).delete()}S.jobs=[];S.photos=[];S.settings.sample=false;S.settings.refSeq={};await Store.saveSettings();Store.persist();closeModal();toast("Sample records removed.");return render()}
@@ -1129,7 +1132,7 @@ async function settingsAct(a,arg){
 document.addEventListener("change",e=>{if(e.target.id==="restore"&&e.target.files[0]){if(!me||me.role!=="MGR")return toast("Only the Maintenance Manager can restore backups.");const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d.users||!d.jobs)throw 0;await Store.replaceAll(d);toast("Backup restored.");render()}catch(x){toast("Not a valid backup file.")}};r.readAsText(e.target.files[0])}});
 
 /* ===================== VERSION CHECK ===================== */
-const APP_VER="2026.12.10-3";
+const APP_VER="2026.12.11-1";
 async function checkVersion(){
   if(location.protocol==="file:")return;
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const APP_VER="([^"]+)"/);
@@ -1137,6 +1140,16 @@ async function checkVersion(){
 }
 setTimeout(checkVersion,4000);setInterval(checkVersion,5*60*1000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVersion()});
+/* ===================== JOB ORDER NUMBERING: BBB vs BBC ===================== */
+const JO_BBC_START=30001;
+const joIsBBC=bu=>/^\s*BBC\b/i.test(String(bu||""));
+function joPreview(bu){const st=S.settings;return joIsBBC(bu)?`${st.joPrefixBBC||"BBC"} ${String(st.nextJOBBC??JO_BBC_START).padStart(6,"0")}`:`${st.joPrefix||"BBB"} ${String(st.nextJO).padStart(6,"0")}`}
+async function takeJoNo(bu){
+  const st=S.settings,c=joIsBBC(bu),pre=c?(st.joPrefixBBC||"BBC"):(st.joPrefix||"BBB");
+  let n=Number(c?(st.nextJOBBC??JO_BBC_START):st.nextJO)||1;
+  while(S.jobs.some(x=>x.joNo===`${pre} ${String(n).padStart(6,"0")}`))n++;
+  const no=`${pre} ${String(n).padStart(6,"0")}`;if(c)st.nextJOBBC=n+1;else st.nextJO=n+1;await Store.saveSettings();return no;
+}
 /* ===================== WITHDRAWAL SLIP (F-IM-2.1a) & RETURNS OF EXCESS PARTS ===================== */
 const WS_DEF={wsPrefix:"CW",nextWS:38016,nextRT:1,issuing:"Central Warehouse"};
 function WSS(){return{...WS_DEF,...(S.settings.wsCfg||{})}}
