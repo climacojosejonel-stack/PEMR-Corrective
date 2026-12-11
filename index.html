@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -210,6 +210,9 @@ table.rt td.hi{color:var(--bad);font-weight:700}table.rt td.av{color:light-dark(
 </style>
 <style>#verBar{position:fixed;top:0;left:0;right:0;z-index:90;background:#C9A227;color:#000;font-family:Arial,sans-serif;font-weight:700;padding:8px 14px;display:flex;gap:12px;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.25)}@media print{#verBar{display:none!important}}</style>
 <style>#offBar{position:fixed;left:0;right:0;bottom:0;z-index:95;background:#b00020;color:#fff;font-family:Arial,sans-serif;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;box-shadow:0 -2px 10px rgba(0,0,0,.35)}#offBar .sm{opacity:.9}#offBar .btn{background:#fff;color:#b00020}body.offline #chatBtn{bottom:90px}@media print{#offBar{display:none!important}}</style>
+<style>#acBox{position:absolute;z-index:120;background:var(--card,#fff);border:1px solid var(--line,#ccc);border-radius:8px;box-shadow:0 8px 22px rgba(0,0,0,.22);overflow:hidden;font-family:Arial,sans-serif;max-height:320px;overflow-y:auto}#acBox.hide{display:none}
+.acI{padding:7px 10px;cursor:pointer;font-size:14px;display:flex;gap:8px;justify-content:space-between;border-bottom:1px solid var(--line,#eee)}.acI b{color:#7A1F2B;background:light-dark(#fbf0cc,#4a3a12)}.acI:hover,.acI.on{background:light-dark(#f6e9c4,#3a2f17)}
+.acN{font-size:11px;color:var(--mut,#888);white-space:nowrap}.acF{font-size:11px;color:var(--mut,#888);padding:5px 10px}@media print{#acBox{display:none!important}}</style>
 <div id="printArea"></div>
 
 <script>
@@ -663,7 +666,7 @@ function vParts(j){
   if(!P.length){const mgrRep=me.role==="MGR"&&j.status==="IN_REPAIR";return`<div class="card"><p class="mut" style="margin:0">${j.status==="APPROVED"?"Waiting for the Maintenance Manager to input the parts needed.":"No parts recorded for this job."}</p>${mgrRep?(addlMode===j.id?addlEditor(j):`<button class="btn" data-act="reqParts" style="margin-top:8px">+ Request additional parts</button>`):""}</div>`}
   return `<div class="card parts"><div class="scroll"><table><thead><tr><th>#</th><th>Part / material needed</th><th class="num">Qty</th><th>Unit</th><th class="num">Qty issued</th>${P.some(p=>p.returned)?'<th class="num">Returned</th>':""}<th>Withdrawal slip no.</th><th>Remarks</th>${editWH||editArr||P.some(p=>p.forPurchase)?"<th>Purchase / arrival</th>":""}${editSpec?"<th></th>":""}</tr></thead><tbody id="ptBody">
   ${P.map((p,i)=>`<tr><td>${i+1}</td>
-   <td>${editSpec?`<input data-p="desc" value="${esc(p.desc)}" placeholder="Part description">`:esc(p.desc)}${(p.batch||1)>1?` <span class="addl" title="Requested during repair${p.reqAt?" on "+fmtDT(p.reqAt):""}">Add'l</span>`:""}</td>
+   <td>${editSpec?`<input data-p="desc" value="${esc(p.desc)}" placeholder="Part description">`:(editWH&&(p.batch||1)===curB)||editArr?`<input data-p="desc" value="${esc(p.desc)}" placeholder="Correct part description" title="Warehouse: correct the description — this becomes the final description">`:esc(p.desc)}${p.reqDesc&&p.reqDesc!==p.desc?`<div class="sm mut" title="Corrected by ${esc(p.descBy||"Warehouse")}">Requested as: ${esc(p.reqDesc)}</div>`:""}${(p.batch||1)>1?` <span class="addl" title="Requested during repair${p.reqAt?" on "+fmtDT(p.reqAt):""}">Add'l</span>`:""}</td>
    <td class="num">${editSpec?`<input data-p="qty" type="number" min="0" step="any" value="${esc(p.qty)}" style="width:80px">`:esc(p.qty)}</td>
    <td>${editSpec?`<input data-p="unit" value="${esc(p.unit)}" style="width:80px">`:esc(p.unit)}</td>
    <td class="num">${editWH&&(p.batch||1)===curB?`<input data-p="issued" type="number" min="0" step="any" value="${esc(p.issued||"")}" style="width:80px">`:esc(p.issued||0)}</td>
@@ -694,6 +697,8 @@ function addlEditor(j){
   <div class="row" style="margin-top:8px"><button class="btn" data-act="addNew">+ Add line</button><span style="flex:1"></span><button class="btn" data-act="cancelAddl">Cancel</button><button class="btn p" data-act="sendAddl">Send additional parts to warehouse</button></div></div>`;
 }
 function readNew(){return[...document.querySelectorAll("#ptNew tr")].map(r=>{const o={desc:"",qty:1,unit:"pc",remarks:""};r.querySelectorAll("[data-n]").forEach(inp=>{o[inp.dataset.n]=inp.type==="number"?Number(inp.value||0):inp.value.trim()});return o})}
+function descFix(j,rows){const ch=[];rows.forEach((r,i)=>{const old=(j.parts[i]||{}).desc||"";r.desc=String(r.desc||"").trim();if(!r.desc){r.desc=old;return}
+  if(r.desc!==old){if(!r.reqDesc)r.reqDesc=old;r.descBy=me.name;r.descAt=Date.now();ch.push(`"${old}" → "${r.desc}"`)}});return ch.join("; ")}
 function readParts(j){const base=curParts(j);const rows=[...document.querySelectorAll("#ptBody tr")];return rows.map((r,i)=>{const o={...(base[i]||{desc:"",qty:1,unit:"pc",issued:0,slip:"",remarks:""})};r.querySelectorAll("[data-p]").forEach(inp=>{o[inp.dataset.p]=inp.type==="number"?Number(inp.value||0):inp.type==="checkbox"?inp.checked:inp.value.trim()});return o})}
 function vTimeline(j){
   const first=j.log[0]?.at;
@@ -843,7 +848,7 @@ async function doAct(a,arg){
   if(a==="noParts"){j.parts=[];addLog(j,"NOPARTS","IN_REPAIR");await Store.saveJob(j);partsDraft=null;return render()}
   if(a==="forPurchase"){
     if(dtab!=="parts"){dtab="parts";render();return toast("Tick the parts that are not in stock, then press the button again.")}
-    const rows=readParts(j),curB=j.partsBatch||1,rd=val("pReqDate"),prAt=rd?fromDateInput(rd):Date.now();
+    const rows=readParts(j);descFix(j,rows);const curB=j.partsBatch||1,rd=val("pReqDate"),prAt=rd?fromDateInput(rd):Date.now();
     const flagged=rows.filter(p=>(p.batch||1)===curB&&p.forPurchase&&!p.arrAt);
     if(!flagged.length)return toast("Tick “Not in stock — for purchase” on at least one part.");
     flagged.forEach(p=>{if(!p.prAt)p.prAt=prAt;p.arrAt=null;delete p.arrDate});
@@ -854,7 +859,7 @@ async function doAct(a,arg){
   }
   if(a==="saveArrival"){
     if(dtab!=="parts"){dtab="parts";render();return toast("Enter the arrival dates, then press the button again.")}
-    const rows=readParts(j),now=[];
+    const rows=readParts(j),now=[];descFix(j,rows);
     for(const p of rows){if(p.forPurchase&&!p.arrAt&&p.arrDate){const t=fromDateInput(p.arrDate);if(p.prAt&&t<new Date(new Date(p.prAt).toDateString()).getTime())return toast(`Arrival date of ${p.desc} is earlier than its requisition date.`);p.arrAt=t;now.push(p)}delete p.arrDate}
     if(!now.length)return toast("Enter the date arrived for at least one part.");
     j.parts=rows;const pending=rows.filter(p=>p.forPurchase&&!p.arrAt);
@@ -863,10 +868,10 @@ async function doAct(a,arg){
   }
   if(a==="issue"||a==="partial"){
     if(dtab!=="parts"){dtab="parts";render();return toast("Enter the quantities issued, then press the button again.")}
-    const rows=readParts(j);const ws=makeWS(j,rows);if(typeof ws==="string")return toast(ws);
+    const rows=readParts(j);const dch=descFix(j,rows);const ws=makeWS(j,rows);if(typeof ws==="string")return toast(ws);
     j.parts=rows;if(ws){j.wsList=[...(j.wsList||[]),ws];await bumpWS(ws.wsNo)}j.issuedBy=me.name;j.issuedAt=Date.now();
     const curB=j.partsBatch||1,batchRows=j.parts.filter(p=>(p.batch||1)===curB);
-    const note=(curB>1?"Additional: ":"")+batchRows.map(p=>`${p.desc}: ${p.issued||0}/${p.qty}`).join("; ")+(ws?` — ${ws.wsNo}`:"");
+    const note=(curB>1?"Additional: ":"")+batchRows.map(p=>`${p.desc}: ${p.issued||0}/${p.qty}`).join("; ")+(ws?` — ${ws.wsNo}`:"")+(dch?` · Description corrected: ${dch}`:"");
     if(a==="issue"){if(batchRows.some(p=>!p.issued))return ask("Some parts show zero issued","Remark (e.g. out of stock, to follow)",true,async n=>{addLog(j,"ISSUE","IN_REPAIR",note+" — "+n);await Store.saveJob(j);render()});addLog(j,"ISSUE","IN_REPAIR",note)}
     else addLog(j,"PARTIAL",null,note);
     await Store.saveJob(j);partsDraft=null;toast(a==="issue"?"Parts issued; job released to repair.":"Partial issuance saved.");render();if(ws)modal(`<h3>Withdrawal slip ${esc(ws.wsNo)} ready</h3><p>${ws.lines.length} item(s) filled out on form F-IM-2.1a.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Close</button><button class="btn p" data-act="printWS" data-arg="${esc(ws.id)}">Print withdrawal slip</button></div>`);return;
@@ -1132,7 +1137,7 @@ async function settingsAct(a,arg){
 document.addEventListener("change",e=>{if(e.target.id==="restore"&&e.target.files[0]){if(!me||me.role!=="MGR")return toast("Only the Maintenance Manager can restore backups.");const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d.users||!d.jobs)throw 0;await Store.replaceAll(d);toast("Backup restored.");render()}catch(x){toast("Not a valid backup file.")}};r.readAsText(e.target.files[0])}});
 
 /* ===================== VERSION CHECK ===================== */
-const APP_VER="2026.12.11-1";
+const APP_VER="2026.12.11-3";
 async function checkVersion(){
   if(location.protocol==="file:")return;
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const APP_VER="([^"]+)"/);
@@ -1140,6 +1145,49 @@ async function checkVersion(){
 }
 setTimeout(checkVersion,4000);setInterval(checkVersion,5*60*1000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVersion()});
+/* ===================== TYPE-AHEAD SUGGESTIONS (from records already in the system) ===================== */
+const AC_SRC={
+  rEquip:j=>[j.equipment], rProj:j=>[j.projectName], rOper:j=>[j.operator], jEqId:j=>[j.equipmentId],
+  rPrep:j=>[j.preparedBy], rAppr:j=>[j.approvedBySite],
+  rItems:j=>lines(j.requestItems), rNotes:j=>lines(j.notes), jDiag:j=>lines(j.initialDiagnosis), jWork:j=>lines(j.detailsOfWork),
+  desc:j=>(j.parts||[]).flatMap(p=>[p.desc,p.reqDesc]), unit:j=>(j.parts||[]).map(p=>p.unit), remarks:j=>(j.parts||[]).map(p=>p.remarks), prNo:j=>(j.parts||[]).map(p=>p.prNo),
+  wsRcv:j=>(j.wsList||[]).map(w=>w.receivedBy), wsDel:j=>(j.wsList||[]).map(w=>w.deliveredBy), wsRem:j=>(j.wsList||[]).map(w=>w.remarks), wsRS:j=>(j.wsList||[]).map(w=>w.rsNo),
+  wsPlate:j=>[...(j.wsList||[]).map(w=>w.plateNo),j.equipmentId], jInspAdd:j=>String(j.inspectedBy||"").split(/\s*\/\s*/)
+};
+const AC_EXTRA={rPrep:()=>S.users.map(u=>u.name),rAppr:()=>S.users.map(u=>u.name),wsRcv:()=>PERSONNEL,jInspAdd:()=>PERSONNEL,wsDel:()=>PERSONNEL};
+function lines(t){return String(t||"").split(/\r?\n/).map(x=>x.replace(/^\s*[-•*\d.)]+\s*/,"").trim())}
+const acKey=el=>el.id&&AC_SRC[el.id]?el.id:(el.dataset&&(el.dataset.p||el.dataset.n))&&AC_SRC[el.dataset.p||el.dataset.n]?(el.dataset.p||el.dataset.n):null;
+let acEl=null,acItems=[],acIdx=-1,acBox=null;
+function acList(key){const cnt=new Map();const add=v=>{v=String(v||"").trim();if(v.length<2||v.length>200)return;const k=v.toLowerCase();const c=cnt.get(k);cnt.set(k,c?{v:c.v,n:c.n+1}:{v,n:1})};
+  S.jobs.forEach(j=>{try{AC_SRC[key](j).forEach(add)}catch(e){}});(AC_EXTRA[key]?AC_EXTRA[key]():[]).forEach(add);return [...cnt.values()]}
+function acQuery(el){if(el.tagName==="TEXTAREA"){const v=el.value.slice(0,el.selectionStart);return v.slice(v.lastIndexOf("\n")+1)}return el.value}
+function acHide(){if(acBox)acBox.classList.add("hide");acItems=[];acIdx=-1}
+function acShow(el){
+  const key=acKey(el);if(!key)return acHide();const q=acQuery(el).trim().toLowerCase();if(!q)return acHide();
+  const words=q.split(/\s+/).filter(Boolean);
+  acItems=acList(key).filter(o=>{const t=o.v.toLowerCase();return t!==q&&words.every(w=>t.includes(w))})
+    .sort((a,b)=>(b.v.toLowerCase().startsWith(q)-a.v.toLowerCase().startsWith(q))||b.n-a.n||a.v.localeCompare(b.v)).slice(0,8);
+  if(!acItems.length)return acHide();
+  if(!acBox){acBox=document.createElement("div");acBox.id="acBox";acBox.className="hide";document.body.appendChild(acBox)}
+  const re=new RegExp("("+words.map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|")+")","gi");
+  acIdx=-1;acBox.innerHTML=acItems.map((o,i)=>`<div class="acI" data-ac="${i}"><span>${esc(o.v).replace(re,"<b>$1</b>")}</span>${o.n>1?`<span class="acN">${o.n}×</span>`:""}</div>`).join("")+`<div class="acF">Suggestions from earlier records · ↑↓ then Enter</div>`;
+  const r=el.getBoundingClientRect();acBox.style.left=(r.left+window.scrollX)+"px";acBox.style.top=(r.bottom+window.scrollY+2)+"px";acBox.style.width=Math.max(r.width,260)+"px";acBox.classList.remove("hide");acEl=el;
+}
+function acPick(i){const o=acItems[i];if(!o||!acEl)return;const el=acEl;
+  if(el.tagName==="TEXTAREA"){const st=el.selectionStart,b=el.value.slice(0,st),ls=b.lastIndexOf("\n")+1,a=el.value.slice(st),le=a.indexOf("\n");const rest=le<0?"":a.slice(le);
+    const lead=(b.slice(ls).match(/^\s*[-•*\d.)]+\s*/)||[""])[0];el.value=el.value.slice(0,ls)+lead+o.v+rest;const pos=ls+lead.length+o.v.length;el.setSelectionRange(pos,pos)}
+  else el.value=o.v;
+  el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));acHide();el.focus();
+}
+document.addEventListener("input",e=>{const el=e.target;if(!el.matches||!el.matches("input,textarea")||!acKey(el)||e.isTrusted===false)return;if(el.hasAttribute("list"))el.removeAttribute("list");acShow(el)});
+document.addEventListener("keydown",e=>{if(!acBox||acBox.classList.contains("hide")||e.target!==acEl)return;
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();acIdx=(acIdx+(e.key==="ArrowDown"?1:-1)+acItems.length)%acItems.length;acBox.querySelectorAll(".acI").forEach((d,i)=>d.classList.toggle("on",i===acIdx));return}
+  if((e.key==="Enter"||e.key==="Tab")&&acIdx>=0){e.preventDefault();e.stopImmediatePropagation();acPick(acIdx);return}
+  if(e.key==="Escape"){acHide()}},true);
+document.addEventListener("mousedown",e=>{const d=e.target.closest&&e.target.closest(".acI");if(d){e.preventDefault();acPick(Number(d.dataset.ac));return}if(acBox&&!e.target.closest("#acBox"))acHide()});
+document.addEventListener("focusout",e=>{if(e.target===acEl)setTimeout(()=>{if(document.activeElement!==acEl)acHide()},150)});
+window.addEventListener("resize",acHide);
+
 /* ===================== JOB ORDER NUMBERING: BBB vs BBC ===================== */
 const JO_BBC_START=30001;
 const joIsBBC=bu=>/^\s*BBC\b/i.test(String(bu||""));
