@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -633,7 +633,7 @@ function vJob(){
   ${linkedStrip(j)}
   ${actionPanel(j)}
   <div class="dtabs">${tabs.map(([k,t])=>`<button data-dtab="${k}" class="${dtab===k?"on":""}">${t}</button>`).join("")}
-   ${dtab==="rrf"||dtab==="jo"?`<button data-act="print" data-arg="${dtab}" style="margin-left:auto">Print this form</button>`:""}</div>
+   ${dtab==="rrf"||dtab==="jo"?`<button data-act="jpg" data-arg="${dtab}" style="margin-left:auto" title="Save as an image to send on Messenger">🖼 Save as JPEG</button><button data-act="print" data-arg="${dtab}">Print this form</button>`:""}</div>
   ${body}`;
 }
 function linkedStrip(j){
@@ -779,6 +779,10 @@ const gid=j=>j.groupId||j.id;
 const groupOf=j=>S.jobs.filter(x=>gid(x)===gid(j)).sort((a,b)=>(a.groupNo||1)-(b.groupNo||1));
 
 async function doAct(a,arg){
+  if(a==="jpg"){printAsJpg=true;return printForm(arg)}
+  if(a==="jpgWS"){printAsJpg=true;return printWS(arg)}
+  if(a==="jpgRep"){printAsJpg=true;a="printRep"}
+  if(a==="soaJpg"){printAsJpg=true;a="soaPrint"}
   const j=cur();
   if(a==="close")return closeModal();
   if(a==="okAsk"){const n=val("mNote");if(ask.req&&!n)return toast("Please enter a reason.");closeModal();return ask.cb(n)}
@@ -874,7 +878,7 @@ async function doAct(a,arg){
     const note=(curB>1?"Additional: ":"")+batchRows.map(p=>`${p.desc}: ${p.issued||0}/${p.qty}`).join("; ")+(ws?` — ${ws.wsNo}`:"")+(dch?` · Description corrected: ${dch}`:"");
     if(a==="issue"){if(batchRows.some(p=>!p.issued))return ask("Some parts show zero issued","Remark (e.g. out of stock, to follow)",true,async n=>{addLog(j,"ISSUE","IN_REPAIR",note+" — "+n);await Store.saveJob(j);render()});addLog(j,"ISSUE","IN_REPAIR",note)}
     else addLog(j,"PARTIAL",null,note);
-    await Store.saveJob(j);partsDraft=null;toast(a==="issue"?"Parts issued; job released to repair.":"Partial issuance saved.");render();if(ws)modal(`<h3>Withdrawal slip ${esc(ws.wsNo)} ready</h3><p>${ws.lines.length} item(s) filled out on form F-IM-2.1a.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Close</button><button class="btn p" data-act="printWS" data-arg="${esc(ws.id)}">Print withdrawal slip</button></div>`);return;
+    await Store.saveJob(j);partsDraft=null;toast(a==="issue"?"Parts issued; job released to repair.":"Partial issuance saved.");render();if(ws)modal(`<h3>Withdrawal slip ${esc(ws.wsNo)} ready</h3><p>${ws.lines.length} item(s) filled out on form F-IM-2.1a.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Close</button><button class="btn" data-act="jpgWS" data-arg="${esc(ws.id)}">Save as JPEG</button><button class="btn p" data-act="printWS" data-arg="${esc(ws.id)}">Print withdrawal slip</button></div>`);return;
   }
   if(a==="complete"){
     if(dtab!=="jo"){dtab="jo";render();return toast("Fill in Details of Work Done, then press the button again.")}
@@ -904,6 +908,7 @@ document.addEventListener("change",async e=>{if(e.target.id==="upPh"&&e.target.f
 
 /* Print from a separate clean page so the preview never depends on the main page's markup */
 function printPaper(title){
+  if(printAsJpg){printAsJpg=false;return saveJpeg(title)}
   const inner=$("#printArea").innerHTML;
   const css=[...document.querySelectorAll("style")].map(x=>x.textContent).join("\n");
   const fix=`:root{color-scheme:light!important}html,body{background:#fff!important;color:#000;margin:0}#printArea{display:block!important}#printArea .paper{border:0;max-width:none}@media screen{#printArea .paper{margin:0 auto}}@page{size:A4;margin:14mm}#printArea,#printArea *{-webkit-print-color-adjust:exact;print-color-adjust:exact}.k4{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px}.kc{padding:8px 10px}.kc .v{font-size:19px}.kc .v.t{font-size:14px}.ch2{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}.kc,.chart{break-inside:avoid}table tr{break-inside:avoid}`;
@@ -925,7 +930,7 @@ function printForm(which){
 
 /* ===================== SUMMARIES ===================== */
 function vReports(){
-  return `<div class="card"><div class="row" style="justify-content:space-between"><h1 class="h2" style="margin:0">Activity summaries</h1><div class="row"><button class="btn" data-act="csv">Download CSV</button><button class="btn" data-act="copyCsv">Copy CSV</button><button class="btn" data-act="printRep">Print</button></div></div>
+  return `<div class="card"><div class="row" style="justify-content:space-between"><h1 class="h2" style="margin:0">Activity summaries</h1><div class="row"><button class="btn" data-act="csv">Download CSV</button><button class="btn" data-act="copyCsv">Copy CSV</button><button class="btn" data-act="jpgRep">Save as JPEG</button><button class="btn p" data-act="printRep">Print</button></div></div>
   <div class="row" style="margin:12px 0">
    <select id="rType" style="width:auto"><option value="day">Daily</option><option value="week">Weekly</option><option value="month" selected>Monthly</option><option value="year">Annual</option><option value="custom">Custom range</option></select>
    <input id="rDate" type="date" value="${toDateInput()}" style="width:auto" title="Date (start date for a custom range)">
@@ -1137,7 +1142,7 @@ async function settingsAct(a,arg){
 document.addEventListener("change",e=>{if(e.target.id==="restore"&&e.target.files[0]){if(!me||me.role!=="MGR")return toast("Only the Maintenance Manager can restore backups.");const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d.users||!d.jobs)throw 0;await Store.replaceAll(d);toast("Backup restored.");render()}catch(x){toast("Not a valid backup file.")}};r.readAsText(e.target.files[0])}});
 
 /* ===================== VERSION CHECK ===================== */
-const APP_VER="2026.12.11-3";
+const APP_VER="2026.12.11-4";
 async function checkVersion(){
   if(location.protocol==="file:")return;
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const APP_VER="([^"]+)"/);
@@ -1187,6 +1192,37 @@ document.addEventListener("keydown",e=>{if(!acBox||acBox.classList.contains("hid
 document.addEventListener("mousedown",e=>{const d=e.target.closest&&e.target.closest(".acI");if(d){e.preventDefault();acPick(Number(d.dataset.ac));return}if(acBox&&!e.target.closest("#acBox"))acHide()});
 document.addEventListener("focusout",e=>{if(e.target===acEl)setTimeout(()=>{if(document.activeElement!==acEl)acHide()},150)});
 window.addEventListener("resize",acHide);
+
+/* ===================== SAVE FORM AS JPEG (for Messenger / paperless) ===================== */
+let printAsJpg=false;
+const H2C_SRC=["https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js","https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"];
+async function loadH2C(){if(window.html2canvas)return;let last;for(const u of H2C_SRC){try{await loadScript(u);if(window.html2canvas)return}catch(e){last=e}}throw last||new Error("image tool could not load")}
+async function saveJpeg(title){
+  toast("Preparing image…");
+  try{await loadH2C()}catch(e){return toast("Could not load the image tool — check the internet connection and try again.")}
+  const inner=$("#printArea").innerHTML,css=[...document.querySelectorAll("style")].map(x=>x.textContent).join("\n");
+  const fix=`:root{color-scheme:light!important}html,body{background:#fff!important;color:#000;margin:0}#printArea{display:block!important;padding:22px;background:#fff;width:820px;box-sizing:border-box}#printArea .paper{border:0;max-width:none;margin:0;box-shadow:none}#printArea,#printArea *{-webkit-print-color-adjust:exact;print-color-adjust:exact}`;
+  const old=document.getElementById("jpgFrame");if(old)old.remove();
+  const f=document.createElement("iframe");f.id="jpgFrame";f.setAttribute("aria-hidden","true");f.style.cssText="position:fixed;left:-10000px;top:0;width:860px;height:1200px;border:0";
+  document.body.appendChild(f);const d=f.contentDocument;
+  d.open();d.write(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><style>${css}</style><style>${fix}</style></head><body><div id="printArea">${inner}</div></body></html>`);d.close();
+  await new Promise(r=>{const im=[...d.images].filter(i=>!i.complete);if(!im.length)return setTimeout(r,120);let n=im.length;im.forEach(i=>i.onload=i.onerror=()=>{if(--n<=0)r()});setTimeout(r,2500)});
+  let canvas;try{canvas=await window.html2canvas(d.getElementById("printArea"),{scale:2,backgroundColor:"#ffffff",useCORS:true,logging:false,windowWidth:860})}catch(e){console.error(e);f.remove();return toast("Could not create the image in this browser.")}
+  f.remove();
+  const name=String(title||"Form").replace(/[\\/:*?"<>|]+/g,"").replace(/\s+/g,"_")+".jpg";
+  const blob=await new Promise(r=>canvas.toBlob(r,"image/jpeg",0.9));const url=URL.createObjectURL(blob);
+  const file=new File([blob],name,{type:"image/jpeg"});const canShare=!!(navigator.canShare&&navigator.canShare({files:[file]}));
+  window.__jpg={blob,file,url,name,canvas};
+  modal(`<h3>${esc(name)}</h3><p class="sm mut" style="margin-top:0">Send it to the mechanics on Messenger instead of printing.</p>
+  <div style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff"><img src="${url}" alt="Form image" style="width:100%;display:block"></div>
+  <div class="row" style="justify-content:flex-end;margin-top:10px;flex-wrap:wrap;gap:6px"><button class="btn" data-act="close">Close</button>
+  <button class="btn" id="jpgCopy" title="Copy, then paste (Ctrl+V) in a Messenger chat">Copy image</button>
+  ${canShare?`<button class="btn" id="jpgShare">Share… (Messenger)</button>`:""}<a class="btn p" id="jpgDl" href="${url}" download="${esc(name)}">Download JPEG</a></div>`);
+}
+document.addEventListener("click",async e=>{
+  if(e.target.closest("#jpgShare")){const J=window.__jpg;try{await navigator.share({files:[J.file],title:J.name})}catch(x){if(x&&x.name!=="AbortError")toast("Sharing was not completed.")}return}
+  if(e.target.closest("#jpgCopy")){const J=window.__jpg;try{const png=await new Promise(r=>J.canvas.toBlob(r,"image/png"));await navigator.clipboard.write([new ClipboardItem({"image/png":png})]);toast("Image copied — paste it in Messenger with Ctrl+V.")}catch(x){toast("This browser can't copy images — use Download JPEG instead.")}return}
+});
 
 /* ===================== JOB ORDER NUMBERING: BBB vs BBC ===================== */
 const JO_BBC_START=30001;
@@ -1244,7 +1280,7 @@ function wsPaper(w,j){
 }
 function printWS(id){const w=allWS().find(x=>x.id===id);if(!w)return toast("Withdrawal slip not found.");$("#printArea").innerHTML=wsPaper(w,w.j);printPaper("Withdrawal Slip "+w.wsNo)}
 function wsListFor(j){const L=[...(j.wsList||[])].sort((a,b)=>a.at-b.at);if(!L.length)return"";
-  return `<div class="sm" style="margin-top:10px"><b>Withdrawal slips (F-IM-2.1a):</b> ${L.map(w=>`<button class="btn" data-act="printWS" data-arg="${esc(w.id)}" title="Print this withdrawal slip">🖨 ${esc(w.wsNo)} · ${fmtD(w.at)}</button>`).join(" ")}</div>`}
+  return `<div class="sm" style="margin-top:10px"><b>Withdrawal slips (F-IM-2.1a):</b> ${L.map(w=>`<span style="white-space:nowrap"><button class="btn" data-act="printWS" data-arg="${esc(w.id)}" title="Print this withdrawal slip">🖨 ${esc(w.wsNo)} · ${fmtD(w.at)}</button><button class="btn" data-act="jpgWS" data-arg="${esc(w.id)}" title="Save this withdrawal slip as JPEG">🖼 JPEG</button></span>`).join(" ")}</div>`}
 
 /* ---------- Return of excess parts: Manager sends, Warehouse receives ---------- */
 let retMode=null;
@@ -1300,7 +1336,7 @@ function soaHdr(){let h={};try{h=JSON.parse(localStorage.getItem(SOA_KEY))||{}}c
 function soaSaveHdr(){const h=soaHdr();document.querySelectorAll("[data-soa]").forEach(i=>{h[i.dataset.soa]=i.value});try{localStorage.setItem(SOA_KEY,JSON.stringify(h))}catch(e){}return h}
 function vSOA(){
   const h=soaHdr();const f=(k,l,ph)=>`<div><label>${l}</label><input data-soa="${k}" value="${esc(h[k]||"")}" placeholder="${esc(ph||"")}"></div>`;
-  return `<div class="card"><div class="row" style="justify-content:space-between"><h1 class="h2" style="margin:0">Statement of Account</h1><div class="row"><button class="btn" data-act="soaCsv">Download CSV</button><button class="btn p" data-act="soaPrint">Print</button></div></div>
+  return `<div class="card"><div class="row" style="justify-content:space-between"><h1 class="h2" style="margin:0">Statement of Account</h1><div class="row"><button class="btn" data-act="soaCsv">Download CSV</button><button class="btn" data-act="soaJpg">Save as JPEG</button><button class="btn p" data-act="soaPrint">Print</button></div></div>
   <div class="row" style="margin:12px 0">
    <select id="sType" style="width:auto"><option value="month" selected>Monthly</option><option value="custom">Custom range</option></select>
    <input id="sDate" type="date" value="${toDateInput()}" style="width:auto" title="Month (or start date for a custom range)">
