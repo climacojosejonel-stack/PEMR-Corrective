@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -90,7 +90,8 @@ main{max-width:1280px;margin:0 auto;padding:18px max(3vw,14px) 60px}
 <main id="view"></main>
 <button id="chatBtn" aria-label="Team chat" title="Team chat"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span id="chatN" class="hide">0</span></button>
 <section id="chatPanel" class="hide" aria-label="Team chat">
- <div class="cTop"><b>Team chat</b><span class="sm">All users · live</span><button id="chatClr" class="hide" title="Clear the whole conversation for everyone">Clear</button><button id="chatX" aria-label="Close chat">✕</button></div>
+ <div class="cTop"><b>Team chat</b><span class="sm">All users · live</span><button id="chatBell" title="Chat alerts on this device">🔕 Alerts</button><button id="chatClr" class="hide" title="Clear the whole conversation for everyone">Clear</button><button id="chatX" aria-label="Close chat">✕</button></div>
+ <div id="chatAsk" class="hide">🔔 Get a pop-up and sound when a new message arrives. <button class="btn p" id="chatAskOn">Turn on alerts</button> <button class="btn" id="chatAskNo">Not now</button></div>
  <div id="chatList"></div>
  <div class="cIn"><textarea id="chatIn" rows="1" maxlength="1000" placeholder="Type a message… (Enter to send)"></textarea><button id="chatGo" class="btn p">Send</button></div>
 </section>
@@ -213,6 +214,8 @@ table.rt td.hi{color:var(--bad);font-weight:700}table.rt td.av{color:light-dark(
 <style>#acBox{position:absolute;z-index:120;background:var(--card,#fff);border:1px solid var(--line,#ccc);border-radius:8px;box-shadow:0 8px 22px rgba(0,0,0,.22);overflow:hidden;font-family:Arial,sans-serif;max-height:320px;overflow-y:auto}#acBox.hide{display:none}
 .acI{padding:7px 10px;cursor:pointer;font-size:14px;display:flex;gap:8px;justify-content:space-between;border-bottom:1px solid var(--line,#eee)}.acI b{color:#7A1F2B;background:light-dark(#fbf0cc,#4a3a12)}.acI:hover,.acI.on{background:light-dark(#f6e9c4,#3a2f17)}
 .acN{font-size:11px;color:var(--mut,#888);white-space:nowrap}.acF{font-size:11px;color:var(--mut,#888);padding:5px 10px}@media print{#acBox{display:none!important}}</style>
+<style>#chatBell{font-size:12px!important;border:1px solid rgba(255,255,255,.5)!important;border-radius:6px;padding:3px 8px!important;white-space:nowrap}
+#chatAsk{background:light-dark(#fbf3d9,#3a2f17);font-size:13px;padding:8px 12px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px;align-items:center}#chatAsk.hide{display:none}#chatAsk .btn{padding:4px 10px;font-size:12px}</style>
 <div id="printArea"></div>
 
 <script>
@@ -370,7 +373,7 @@ $("#loginForm").addEventListener("submit",async e=>{
   const u=S.users.find(x=>x.id===$("#lgUser").value);
   if(!u){$("#lgErr").textContent="Select a user.";return}
   if(await hash($("#lgPin").value)!==u.pin){$("#lgErr").textContent="Wrong password.";return}
-  me=u;try{sessionStorage.setItem("emr_cm_me",u.id)}catch(e){}
+  me=u;chatSeen=new Set((S.chat||[]).map(m=>m.id));try{sessionStorage.setItem("emr_cm_me",u.id)}catch(e){}
   $("#lgPin").value="";$("#lgErr").textContent="";
   $("#login").classList.add("hide");$("#app").classList.remove("hide");
   known=null;checkNew();view="dash";render();
@@ -1142,7 +1145,7 @@ async function settingsAct(a,arg){
 document.addEventListener("change",e=>{if(e.target.id==="restore"&&e.target.files[0]){if(!me||me.role!=="MGR")return toast("Only the Maintenance Manager can restore backups.");const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d.users||!d.jobs)throw 0;await Store.replaceAll(d);toast("Backup restored.");render()}catch(x){toast("Not a valid backup file.")}};r.readAsText(e.target.files[0])}});
 
 /* ===================== VERSION CHECK ===================== */
-const APP_VER="2026.12.11-4";
+const APP_VER="2026.12.14-1";
 async function checkVersion(){
   if(location.protocol==="file:")return;
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const APP_VER="([^"]+)"/);
@@ -1423,7 +1426,7 @@ function chatRender(){
   try{localStorage.setItem(chatKey(),String(Date.now()))}catch(e){}
   chatBadge();
 }
-function chatToggle(open){const p=$("#chatPanel");$("#chatClr").classList.toggle("hide",me?.role!=="MGR");p.classList.toggle("hide",open===undefined?!p.classList.contains("hide"):!open);if(chatOpen()){$("#chatList").dataset.first="";chatRender();$("#chatIn").focus()}chatBadge()}
+function chatToggle(open){const p=$("#chatPanel");chatBellUI();$("#chatClr").classList.toggle("hide",me?.role!=="MGR");p.classList.toggle("hide",open===undefined?!p.classList.contains("hide"):!open);if(chatOpen()){$("#chatList").dataset.first="";chatRender();$("#chatIn").focus()}chatBadge()}
 async function chatSend(){
   const i=$("#chatIn");const t=i.value.trim();if(!t||!me)return;if(t.length>1000)return toast("Message is too long (1000 characters max).");
   const m={id:uid(),at:Date.now(),by:me.name,byId:me.id,role:me.role,bu:me.bu||"",text:t};
@@ -1438,16 +1441,48 @@ async function chatClear(){
   catch(e){console.warn(e);toast("Could not clear the chat — update the Firestore rule for cm_chat to allow delete.")}
 }
 let chatSeen=null;
+/* ---- chat alerts: pop-up notification + sound ---- */
+let swReg=null;
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("sw.js").then(r=>{swReg=r}).catch(()=>{});
+  navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.openChat&&me)chatToggle(true)})}
+const NOTE_KEY="emr_cm_chatalert";
+const notifSupported=()=>"Notification" in window;
+function alertsOn(){try{return localStorage.getItem(NOTE_KEY)!=="off"}catch(e){return true}}
+function chatBellUI(){const b=$("#chatBell");if(!b)return;const p=notifSupported()?Notification.permission:"unsupported";const on=alertsOn();
+  b.textContent=on&&p==="granted"?"🔔 Alerts on":on&&p!=="denied"?"🔕 Turn on alerts":p==="denied"?"🔕 Blocked":"🔕 Alerts off";
+  b.title=p==="denied"?"Notifications are blocked for this site — allow them in the browser (lock icon beside the address)":"Pop-up and sound for new chat messages on this device";
+  const ask=$("#chatAsk");if(ask)ask.classList.toggle("hide",!(notifSupported()&&p==="default"&&on&&sessionStorage.getItem("chatAskNo")!=="1"))}
+async function showNote(title,body){
+  const opt={body,tag:"pemr-chat",renotify:true,icon:LOGO};
+  try{const reg=swReg||(navigator.serviceWorker&&await navigator.serviceWorker.getRegistration());if(reg&&reg.showNotification){await reg.showNotification(title,opt);return}}catch(e){}
+  try{const n=new Notification(title,opt);n.onclick=()=>{window.focus();chatToggle(true);n.close()}}catch(e){}
+}
+let audCtx=null;
+function chatBeep(){try{audCtx=audCtx||new (window.AudioContext||window.webkitAudioContext)();const t=audCtx.currentTime;[880,1320].forEach((f,i)=>{const o=audCtx.createOscillator(),g=audCtx.createGain();o.frequency.value=f;o.type="sine";g.gain.setValueAtTime(0.0001,t+i*0.16);g.gain.exponentialRampToValueAtTime(0.25,t+i*0.16+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+i*0.16+0.15);o.connect(g).connect(audCtx.destination);o.start(t+i*0.16);o.stop(t+i*0.16+0.16)})}catch(e){}}
+async function alertsEnable(){
+  try{localStorage.setItem(NOTE_KEY,"on")}catch(e){}
+  try{audCtx=audCtx||new (window.AudioContext||window.webkitAudioContext)();audCtx.resume()}catch(e){}
+  if(!notifSupported()){chatBellUI();return toast("Sound alerts are on. This browser can't show pop-up notifications — on iPhone, add the system to the Home Screen first.")}
+  let p=Notification.permission;if(p==="default")p=await Notification.requestPermission();
+  chatBellUI();
+  if(p==="granted"){showNote("PEMR chat alerts are on","You'll be notified when a new message arrives.");chatBeep();toast("Chat alerts are on for this device.")}
+  else if(p==="denied")toast("Notifications are blocked — click the lock icon beside the address, set Notifications to Allow, then reload.");
+}
 function chatIncoming(){
   if(!me)return;const ids=new Set((S.chat||[]).map(m=>m.id));
   if(chatSeen){const fresh=(S.chat||[]).filter(m=>!chatSeen.has(m.id)&&m.byId!==me.id);
-    if(fresh.length&&!chatOpen()){const m=fresh.at(-1);toast(`💬 ${m.by}: ${m.text.slice(0,70)}`);
-      try{if(document.hidden&&window.Notification&&Notification.permission==="granted")new Notification("PEMR chat — "+m.by,{body:m.text.slice(0,120)})}catch(e){}}}
+    if(fresh.length){const m=fresh.at(-1);const away=document.hidden||!document.hasFocus();
+      if(!chatOpen())toast(`💬 ${m.by}: ${m.text.slice(0,70)}`);
+      if(alertsOn()&&(away||!chatOpen())){chatBeep();
+        if(away&&notifSupported()&&Notification.permission==="granted")showNote(`PEMR chat — ${m.by}`+(fresh.length>1?` (+${fresh.length-1} more)`:""),m.text.slice(0,140))}}}
   chatSeen=ids;chatRender();
 }
 document.addEventListener("click",e=>{
   if(e.target.closest("#chatBtn"))return chatToggle();
   if(e.target.closest("#chatX"))return chatToggle(false);
+  if(e.target.closest("#chatBell")){const p=notifSupported()?Notification.permission:"x";if(alertsOn()&&p==="granted"){try{localStorage.setItem(NOTE_KEY,"off")}catch(x){}chatBellUI();return toast("Chat alerts turned off on this device.")}return alertsEnable()}
+  if(e.target.closest("#chatAskOn"))return alertsEnable();
+  if(e.target.closest("#chatAskNo")){try{sessionStorage.setItem("chatAskNo","1")}catch(x){}return chatBellUI()}
   if(e.target.closest("#chatGo"))return chatSend();
   if(e.target.closest("#chatClr")){if(me?.role!=="MGR")return;return modal(`<h3>Clear the team chat?</h3><p>This deletes every chat message for all users. It cannot be undone.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Cancel</button><button class="btn d" id="chatClrOk">Clear chat</button></div>`)}
   if(e.target.closest("#chatClrOk"))return chatClear();
