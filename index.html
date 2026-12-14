@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -414,7 +414,7 @@ function render(){
   chatBadge();
   const tabs=[["dash","Dashboard"],["list","Requests & JOs"]];
   if(me.role==="REQ")tabs.push(["new","New request"]);
-  if(me.role==="MGR")tabs.push(["reports","Summaries"],["soa","Statement of Account"]);tabs.push(["log","Activity log"]);
+  if(me.role==="MGR")tabs.push(["reports","Summaries"],["soa","Statement of Account"]);{const nC=myJobs().filter(j=>j.status==="CANCELLED").length;tabs.push(["cancelled",`Cancelled${nC?` (${nC})`:""}`])}tabs.push(["log","Activity log"]);
   if(me.role==="MGR")tabs.push(["settings","Settings"]);
   tabs.push(["out","Sign out"]);
   $("#tabs").innerHTML=tabs.map(([k,t])=>`<button data-tab="${k}" class="${view===k?"on":""}">${t}</button>`).join("");
@@ -429,6 +429,7 @@ function render(){
   else if(view==="soa"&&me.role==="MGR"){v.innerHTML=vSOA();runSOA()}
   else if(view==="soa"){view="dash";return render()}
   else if(view==="log")v.innerHTML=vLog();
+  else if(view==="cancelled")v.innerHTML=vCancelled();
   else if(view==="settings")v.innerHTML=vSettings();
 }
 document.addEventListener("click",e=>{
@@ -728,7 +729,8 @@ function actionPanel(j){
   if(r==="MGR"&&s==="JO_CREATED"){h="Job Order is waiting for your approval";b=`<button class="btn p" data-act="approve">Approve Job Order</button><button class="btn d" data-act="returnJO">Return for revision</button>`;if(dtab!=="jo")b+=`<button class="btn" data-dtab="jo">Review Job Order</button>`}
   if(r==="WH"&&s==="WAITING_PARTS"){h="Waiting for purchased parts — enter the arrival date when they come in";b=`<button class="btn p" data-act="saveArrival">Save arrival dates</button>`;if(dtab!=="parts")b+=`<button class="btn" data-dtab="parts">Open parts list</button>`}
   if(r==="WH"&&s==="FOR_ISSUANCE"){h="Input the parts issued for this Job Order";b=`<button class="btn p" data-act="issue">Parts issued — release to repair</button><button class="btn" data-act="partial">Save partial issuance</button><button class="btn d" data-act="forPurchase">Not in stock — put on hold</button>`;if(dtab!=="parts")b+=`<button class="btn" data-dtab="parts">Open parts list</button>`}
-  const common=(r==="SPEC"&&["JO_CREATED","APPROVED","FOR_ISSUANCE","WAITING_PARTS","IN_REPAIR"].includes(s)?`<button class="btn" data-act="editSecs" title="Add another section and its inspectors to this Job Order">+ Add section to this JO</button>`:"")+(r==="SPEC"&&s!=="CANCELLED"?`<button class="btn" data-act="addJO" title="Open a separate Job Order for another motorpool section">+ Job Order for another section</button>`:"")+`<button class="btn" data-act="note">Add remark</button>`;
+  const mgrCx=r==="MGR"&&MGR_CANCEL_ST.includes(s)?`<button class="btn d" data-act="cancelJO" title="Cancel this Job Order (e.g. created twice)">Cancel Job Order</button>`:"";
+  const common=mgrCx+(r==="SPEC"&&["JO_CREATED","APPROVED","FOR_ISSUANCE","WAITING_PARTS","IN_REPAIR"].includes(s)?`<button class="btn" data-act="editSecs" title="Add another section and its inspectors to this Job Order">+ Add section to this JO</button>`:"")+(r==="SPEC"&&s!=="CANCELLED"?`<button class="btn" data-act="addJO" title="Open a separate Job Order for another motorpool section">+ Job Order for another section</button>`:"")+`<button class="btn" data-act="note">Add remark</button>`;
   if(!h)return `<div class="row" style="margin:10px 0"><span class="mut sm">${ST[s].o?`Waiting for: ${esc(ROLES[ST[s].o])} — ${esc(ST[s].d)}`:esc(ST[s].d)}</span><span style="flex:1"></span>${common}</div>`;
   return `<div class="act" style="margin-top:12px"><h3>${esc(h)}</h3><div class="row">${b}${common}</div></div>`;
 }
@@ -742,12 +744,13 @@ function addLog(j,action,to,note=""){j.log.push({at:Date.now(),by:me.name,byId:m
 
 /* ===================== ROLE PERMISSIONS ===================== */
 /* Each action belongs to one role only, and only at its own step of the flow. */
-const PERM={submitReq:["REQ"],saveReq:["REQ"],cancelReq:["REQ"],cancelReqOk:["REQ"],retParts:["MGR"],sendRet:["MGR"],closeRet:["MGR"],voidRet:["MGR"],rcvRet:["WH"],confirm:["REQ"],reopen:["REQ"],
+const MGR_CANCEL_ST=["REQUESTED","JO_CREATED","RETURNED","APPROVED","FOR_ISSUANCE","WAITING_PARTS","IN_REPAIR"];
+const PERM={cancelJO:["MGR"],cancelJOOk:["MGR"],submitReq:["REQ"],saveReq:["REQ"],cancelReq:["REQ"],cancelReqOk:["REQ"],retParts:["MGR"],sendRet:["MGR"],closeRet:["MGR"],voidRet:["MGR"],rcvRet:["WH"],confirm:["REQ"],reopen:["REQ"],
   createJO:["SPEC"],addJO:["SPEC"],editSecs:["SPEC"],saveSecs:["SPEC"],reqParts:["MGR"],addNew:["MGR"],rmNew:["MGR"],sendAddl:["MGR"],cancelAddl:["MGR"],submitParts:["MGR"],noParts:["MGR"],addPart:["MGR"],rmPart:["MGR"],complete:["MGR"],
   approve:["MGR"],returnJO:["MGR"],issue:["WH"],partial:["WH"],forPurchase:["WH"],saveArrival:["WH"],
   editUser:["MGR"],saveUser:["MGR"],delUser:["MGR"],delUserOk:["MGR"],saveSet:["MGR"],saveRates:["MGR"],backup:["MGR"],resetAll:["MGR"],resetOk:["MGR"],clearSample:["MGR"],clearOk:["MGR"],
   addBU:["MGR"],saveBU:["MGR"],renameBU:["MGR"],saveRename:["MGR"],delBU:["MGR"]};
-const STEP={saveReq:["REQUESTED"],cancelReq:["REQUESTED","RETURNED","JO_CREATED","APPROVED"],cancelReqOk:["REQUESTED","RETURNED","JO_CREATED","APPROVED"],retParts:["IN_REPAIR","COMPLETED","CLOSED"],sendRet:["IN_REPAIR","COMPLETED","CLOSED"],confirm:["COMPLETED"],reopen:["COMPLETED"],
+const STEP={cancelJO:MGR_CANCEL_ST,cancelJOOk:MGR_CANCEL_ST,saveReq:["REQUESTED"],cancelReq:["REQUESTED","RETURNED","JO_CREATED","APPROVED"],cancelReqOk:["REQUESTED","RETURNED","JO_CREATED","APPROVED"],retParts:["IN_REPAIR","COMPLETED","CLOSED"],sendRet:["IN_REPAIR","COMPLETED","CLOSED"],confirm:["COMPLETED"],reopen:["COMPLETED"],
   createJO:["REQUESTED","RETURNED"],editSecs:["JO_CREATED","APPROVED","FOR_ISSUANCE","WAITING_PARTS","IN_REPAIR"],saveSecs:["JO_CREATED","APPROVED","FOR_ISSUANCE","WAITING_PARTS","IN_REPAIR"],addJO:["REQUESTED","JO_CREATED","RETURNED","APPROVED","FOR_ISSUANCE","IN_REPAIR","COMPLETED","CLOSED"],reqParts:["IN_REPAIR"],addNew:["IN_REPAIR"],rmNew:["IN_REPAIR"],sendAddl:["IN_REPAIR"],cancelAddl:["IN_REPAIR"],submitParts:["APPROVED"],noParts:["APPROVED"],addPart:["APPROVED"],rmPart:["APPROVED"],complete:["IN_REPAIR"],
   approve:["JO_CREATED"],returnJO:["JO_CREATED"],issue:["FOR_ISSUANCE"],partial:["FOR_ISSUANCE"],forPurchase:["FOR_ISSUANCE"],saveArrival:["WAITING_PARTS"]};
 function allowed(a,j){
@@ -810,6 +813,9 @@ async function doAct(a,arg){
   if(a==="cancelReq"){if(j.bu!==me.bu)return toast("You can only cancel your own business unit's requests.");return cancelReqModal(j)}
   if(a==="cancelReqOk"){const why=val("cxWhy"),n=val("cxNote");if(!why)return toast("Choose the reason for cancelling.");if(why==="Other"&&!n)return toast("Please type the reason.");
     const from=j.status;j.cancelReason=why;addLog(j,"CANCEL","CANCELLED",why+(n?" — "+n:"")+(from!=="REQUESTED"?` (was ${ST[from]?.t||from})`:""));await Store.saveJob(j);closeModal();toast("Request cancelled.");return render()}
+  if(a==="cancelJO")return cancelJOModal(j);
+  if(a==="cancelJOOk"){const why=val("cxWhy"),n=val("cxNote");if(!why)return toast("Choose the reason for cancelling.");if(why==="Other"&&!n)return toast("Please type the reason.");
+    const from=j.status;j.cancelReason=why;addLog(j,"CANCEL","CANCELLED",why+(n?" — "+n:"")+` (was ${ST[from]?.t||from})`);await Store.saveJob(j);closeModal();toast(`${j.joNo||"Request"} cancelled.`);return render()}
   if(a==="retParts"){retMode=j.id;dtab="parts";return render()}
   if(a==="closeRet"){retMode=null;return render()}
   if(a==="sendRet")return sendReturn(j);
@@ -1145,7 +1151,7 @@ async function settingsAct(a,arg){
 document.addEventListener("change",e=>{if(e.target.id==="restore"&&e.target.files[0]){if(!me||me.role!=="MGR")return toast("Only the Maintenance Manager can restore backups.");const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d.users||!d.jobs)throw 0;await Store.replaceAll(d);toast("Backup restored.");render()}catch(x){toast("Not a valid backup file.")}};r.readAsText(e.target.files[0])}});
 
 /* ===================== VERSION CHECK ===================== */
-const APP_VER="2026.12.14-1";
+const APP_VER="2026.12.14-2";
 async function checkVersion(){
   if(location.protocol==="file:")return;
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const APP_VER="([^"]+)"/);
@@ -1227,6 +1233,23 @@ document.addEventListener("click",async e=>{
   if(e.target.closest("#jpgCopy")){const J=window.__jpg;try{const png=await new Promise(r=>J.canvas.toBlob(r,"image/png"));await navigator.clipboard.write([new ClipboardItem({"image/png":png})]);toast("Image copied — paste it in Messenger with Ctrl+V.")}catch(x){toast("This browser can't copy images — use Download JPEG instead.")}return}
 });
 
+/* ===================== MANAGER CANCEL + CANCELLED TAB ===================== */
+function cancelJOModal(j){
+  const issued=(j.parts||[]).some(p=>(Number(p.issued)||0)-(Number(p.returned)||0)>0);
+  modal(`<h3>Cancel ${esc(j.joNo||j.bu+" REF "+j.refNo)}?</h3><p class="sm">The record stays in the system under the <b>Cancelled</b> tab, so the JO number and history are kept.</p>
+  ${issued?`<p class="sm" style="background:light-dark(#fde8e8,#3d1f1f);padding:8px;border-radius:6px">⚠ Parts were already issued on this Job Order. Use <b>Return excess parts</b> first if they will go back to the warehouse.</p>`:""}
+  <label>Reason</label><select id="cxWhy"><option value="">Choose a reason…</option><option>Job Order created twice (duplicate)</option><option>Wrong entry</option><option>Request withdrawn by requester</option><option>Unit already repaired</option><option>Other</option></select>
+  <label>Details</label><textarea id="cxNote" rows="3" placeholder="e.g. Duplicate of BBB 030014"></textarea>
+  <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-act="close">Keep Job Order</button><button class="btn d" data-act="cancelJOOk">Cancel Job Order</button></div>`);
+}
+function vCancelled(){
+  const L=myJobs().filter(j=>j.status==="CANCELLED").map(j=>({j,c:[...j.log].reverse().find(l=>l.action==="CANCEL")||j.log.at(-1)})).sort((a,b)=>b.c.at-a.c.at);
+  return `<div class="card"><div class="row" style="justify-content:space-between"><h1 class="h2" style="margin:0">Cancelled requests &amp; Job Orders</h1><span class="sm mut">${L.length} record(s)</span></div>
+  <p class="sm mut">Cancelled records are kept for reference and are not counted in open jobs or the Statement of Account. Click a reference to view the full record.</p>
+  <div class="scroll"><table><thead><tr><th>Ref / JO</th><th>Equipment</th><th>BU</th><th>Cancelled on</th><th>Cancelled by</th><th>Stage when cancelled</th><th>Reason</th></tr></thead><tbody>
+  ${L.map(({j,c})=>`<tr><td><a href="#" data-open="${esc(j.id)}">${esc(j.bu)} REF ${esc(j.refNo)}</a>${j.joNo?`<div class="sm">${esc(j.joNo)}</div>`:""}</td><td>${esc(j.equipment||"")}</td><td>${esc(j.bu||"")}</td><td>${fmtDT(c.at)}</td><td>${esc(c.by||"")}<div class="sm mut">${esc(ROLES[c.role]||"")}</div></td><td>${esc(ST[c.from]?.t||c.from||"")}</td><td>${esc(c.note||j.cancelReason||"")}</td></tr>`).join("")||'<tr><td colspan="7" class="mut">No cancelled requests or Job Orders.</td></tr>'}
+  </tbody></table></div></div>`;
+}
 /* ===================== JOB ORDER NUMBERING: BBB vs BBC ===================== */
 const JO_BBC_START=30001;
 const joIsBBC=bu=>/^\s*BBC\b/i.test(String(bu||""));
