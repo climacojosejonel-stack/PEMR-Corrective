@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -357,6 +357,7 @@ let me = null, view = "dash", openId = null, dtab = "rrf", flt = {status:"",bu:"
 let partsDraft = null;
 let persDraft = null; /* {jobId,rows}: personnel hours typed but not yet saved */
 let addlMode = null, addlDraft = null; /* Manager: additional parts being requested during repair */ /* {jobId,status,rows}: parts typed but not yet sent; survives live refreshes */
+const canSum=()=>!!me&&(me.role==="MGR"||me.role==="SPEC");
 const myJobs = ()=>S.jobs.filter(j=>!me||me.role!=="REQ"||j.bu===me.bu);
 const isMine = j=>me && ST[j.status]?.o===me.role && (me.role!=="REQ"||j.bu===me.bu);
 
@@ -414,7 +415,7 @@ function render(){
   chatBadge();
   const tabs=[["dash","Dashboard"],["list","Requests & JOs"]];
   if(me.role==="REQ")tabs.push(["new","New request"]);
-  if(me.role==="MGR")tabs.push(["reports","Summaries"],["soa","Statement of Account"]);{const nC=myJobs().filter(j=>j.status==="CANCELLED").length;tabs.push(["cancelled",`Cancelled${nC?` (${nC})`:""}`])}tabs.push(["log","Activity log"]);
+  if(canSum())tabs.push(["reports","Summaries"],["soa","Statement of Account"]);{const nC=myJobs().filter(j=>j.status==="CANCELLED").length;tabs.push(["cancelled",`Cancelled${nC?` (${nC})`:""}`])}tabs.push(["log","Activity log"]);
   if(me.role==="MGR")tabs.push(["settings","Settings"]);
   tabs.push(["out","Sign out"]);
   $("#tabs").innerHTML=tabs.map(([k,t])=>`<button data-tab="${k}" class="${view===k?"on":""}">${t}</button>`).join("");
@@ -424,9 +425,9 @@ function render(){
   else if(view==="list")v.innerHTML=vList();
   else if(view==="new")v.innerHTML=vNew();
   else if(view==="job")v.innerHTML=vJob();
-  else if(view==="reports"&&me.role==="MGR"){v.innerHTML=vReports();runReport()}
+  else if(view==="reports"&&canSum()){v.innerHTML=vReports();runReport()}
   else if(view==="reports"){view="dash";return render()}
-  else if(view==="soa"&&me.role==="MGR"){v.innerHTML=vSOA();runSOA()}
+  else if(view==="soa"&&canSum()){v.innerHTML=vSOA();runSOA()}
   else if(view==="soa"){view="dash";return render()}
   else if(view==="log")v.innerHTML=vLog();
   else if(view==="cancelled")v.innerHTML=vCancelled();
@@ -434,7 +435,7 @@ function render(){
 }
 document.addEventListener("click",e=>{
   if(e.target.closest('a[href="#"]'))e.preventDefault();
-  const t=e.target.closest("[data-tab]");if(t){if(t.dataset.tab==="out")return logout();if(["reports","soa"].includes(t.dataset.tab)&&me.role!=="MGR")return;view=t.dataset.tab;openId=null;render();scrollTo(0,0);return}
+  const t=e.target.closest("[data-tab]");if(t){if(t.dataset.tab==="out")return logout();if(["reports","soa"].includes(t.dataset.tab)&&!canSum())return;view=t.dataset.tab;openId=null;render();scrollTo(0,0);return}
   const o=e.target.closest("[data-open]");if(o){openId=o.dataset.open;view="job";dtab="rrf";render();scrollTo(0,0);return}
   const f=e.target.closest("[data-flow]");if(f){flt.status=f.dataset.flow;view="list";render();return}
   const d=e.target.closest("[data-dtab]");if(d){dtab=d.dataset.dtab;render();return}
@@ -1151,7 +1152,7 @@ async function settingsAct(a,arg){
 document.addEventListener("change",e=>{if(e.target.id==="restore"&&e.target.files[0]){if(!me||me.role!=="MGR")return toast("Only the Maintenance Manager can restore backups.");const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d.users||!d.jobs)throw 0;await Store.replaceAll(d);toast("Backup restored.");render()}catch(x){toast("Not a valid backup file.")}};r.readAsText(e.target.files[0])}});
 
 /* ===================== VERSION CHECK ===================== */
-const APP_VER="2026.12.14-2";
+const APP_VER="2026.12.16-1";
 async function checkVersion(){
   if(location.protocol==="file:")return;
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const APP_VER="([^"]+)"/);
@@ -1425,7 +1426,7 @@ document.addEventListener("change",e=>{if(view!=="soa")return;const t=e.target;i
   if(t.id==="sSt"){const h=soaHdr();h.status=t.value;try{localStorage.setItem(SOA_KEY,JSON.stringify(h))}catch(x){}}
   if(["sType","sDate","sTo","sBU","sSt"].includes(t.id))runSOA()});
 function soaAct(a){
-  if(me.role!=="MGR")return toast("Only the Maintenance Manager can use the Statement of Account.");
+  if(!canSum())return toast("Only the Maintenance Manager and Specialist can use the Statement of Account.");
   if(a==="soaPrint"){runSOA();$("#printArea").innerHTML=$("#sOut").innerHTML;printPaper("Statement of Account");return}
   if(a==="soaCsv"){runSOA();const b=new Blob([soaCSV()],{type:"text/csv"});const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download=`Statement_of_Account_${lastSOA.R.lab.replace(/[^\w]+/g,"_")}.csv`;document.body.appendChild(l);l.click();l.remove();return toast("CSV downloaded.")}
 }
