@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -216,6 +216,10 @@ table.rt td.hi{color:var(--bad);font-weight:700}table.rt td.av{color:light-dark(
 .acN{font-size:11px;color:var(--mut,#888);white-space:nowrap}.acF{font-size:11px;color:var(--mut,#888);padding:5px 10px}@media print{#acBox{display:none!important}}</style>
 <style>#chatBell{font-size:12px!important;border:1px solid rgba(255,255,255,.5)!important;border-radius:6px;padding:3px 8px!important;white-space:nowrap}
 #chatAsk{background:light-dark(#fbf3d9,#3a2f17);font-size:13px;padding:8px 12px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px;align-items:center}#chatAsk.hide{display:none}#chatAsk .btn{padding:4px 10px;font-size:12px}</style>
+<style>.pdT td,.pdT th{padding:4px 8px}.pdT tr.pdZero td{opacity:.55}.pdT tfoot td{border-top:2px solid var(--line);background:light-dark(#fbf3d9,#3a2f17)}@media print{.pdCard .btn{display:none}}</style>
+<style>.iqT{font-size:12.5px}.iqT td,.iqT th{padding:4px 6px;vertical-align:top}.iqT tr.iqCx td{opacity:.55;text-decoration:line-through}
+.iqP{max-width:none!important}.iqBar{display:grid;grid-template-columns:42% 1fr 120px;gap:8px;align-items:center;font-size:12.5px;margin:4px 0}.iqBl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.iqBt{background:light-dark(#efe7d6,#2f2a24);border-radius:4px;height:12px;overflow:hidden}.iqBt div{background:#7A1F2B;height:100%}.iqBn{white-space:nowrap;color:var(--mut);text-align:right}
+@media print{.noPrint{display:none!important}.iqT{font-size:8.5px}.iqP .kpis{grid-template-columns:repeat(5,1fr)!important}}</style>
 <div id="printArea"></div>
 
 <script>
@@ -415,7 +419,7 @@ function render(){
   chatBadge();
   const tabs=[["dash","Dashboard"],["list","Requests & JOs"]];
   if(me.role==="REQ")tabs.push(["new","New request"]);
-  if(canSum())tabs.push(["reports","Summaries"],["soa","Statement of Account"]);{const nC=myJobs().filter(j=>j.status==="CANCELLED").length;tabs.push(["cancelled",`Cancelled${nC?` (${nC})`:""}`])}tabs.push(["log","Activity log"]);
+  if(canSum())tabs.push(["reports","Summaries"],["soa","Statement of Account"]);if(me.role==="WH")tabs.push(["issued","Issued Parts"]);{const nC=myJobs().filter(j=>j.status==="CANCELLED").length;tabs.push(["cancelled",`Cancelled${nC?` (${nC})`:""}`])}tabs.push(["log","Activity log"]);
   if(me.role==="MGR")tabs.push(["settings","Settings"]);
   tabs.push(["out","Sign out"]);
   $("#tabs").innerHTML=tabs.map(([k,t])=>`<button data-tab="${k}" class="${view===k?"on":""}">${t}</button>`).join("");
@@ -429,13 +433,15 @@ function render(){
   else if(view==="reports"){view="dash";return render()}
   else if(view==="soa"&&canSum()){v.innerHTML=vSOA();runSOA()}
   else if(view==="soa"){view="dash";return render()}
+  else if(view==="issued"&&canIQ()){v.innerHTML=vIssued();runIQ()}
+  else if(view==="issued"){view="dash";return render()}
   else if(view==="log")v.innerHTML=vLog();
   else if(view==="cancelled")v.innerHTML=vCancelled();
   else if(view==="settings")v.innerHTML=vSettings();
 }
 document.addEventListener("click",e=>{
   if(e.target.closest('a[href="#"]'))e.preventDefault();
-  const t=e.target.closest("[data-tab]");if(t){if(t.dataset.tab==="out")return logout();if(["reports","soa"].includes(t.dataset.tab)&&!canSum())return;view=t.dataset.tab;openId=null;render();scrollTo(0,0);return}
+  const t=e.target.closest("[data-tab]");if(t){if(t.dataset.tab==="out")return logout();if(["reports","soa"].includes(t.dataset.tab)&&!canSum())return;if(t.dataset.tab==="issued"&&!canIQ())return;view=t.dataset.tab;openId=null;render();scrollTo(0,0);return}
   const o=e.target.closest("[data-open]");if(o){openId=o.dataset.open;view="job";dtab="rrf";render();scrollTo(0,0);return}
   const f=e.target.closest("[data-flow]");if(f){flt.status=f.dataset.flow;view="list";render();return}
   const d=e.target.closest("[data-dtab]");if(d){dtab=d.dataset.dtab;render();return}
@@ -917,11 +923,12 @@ async function savePhotos(j,files){
 document.addEventListener("change",async e=>{if(e.target.id==="upPh"&&e.target.files.length){if(!canUpload(cur()))return toast("Only the user handling the current step can upload proof photos.");await savePhotos(cur(),e.target.files);toast("Photo saved.");render()}});
 
 /* Print from a separate clean page so the preview never depends on the main page's markup */
-function printPaper(title){
+function printPaper(title,orient){
   if(printAsJpg){printAsJpg=false;return saveJpeg(title)}
   const inner=$("#printArea").innerHTML;
   const css=[...document.querySelectorAll("style")].map(x=>x.textContent).join("\n");
-  const fix=`:root{color-scheme:light!important}html,body{background:#fff!important;color:#000;margin:0}#printArea{display:block!important}#printArea .paper{border:0;max-width:none}@media screen{#printArea .paper{margin:0 auto}}@page{size:A4;margin:14mm}#printArea,#printArea *{-webkit-print-color-adjust:exact;print-color-adjust:exact}.k4{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px}.kc{padding:8px 10px}.kc .v{font-size:19px}.kc .v.t{font-size:14px}.ch2{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}.kc,.chart{break-inside:avoid}table tr{break-inside:avoid}`;
+  let fix=`:root{color-scheme:light!important}html,body{background:#fff!important;color:#000;margin:0}#printArea{display:block!important}#printArea .paper{border:0;max-width:none}@media screen{#printArea .paper{margin:0 auto}}@page{size:A4;margin:14mm}#printArea,#printArea *{-webkit-print-color-adjust:exact;print-color-adjust:exact}.k4{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px}.kc{padding:8px 10px}.kc .v{font-size:19px}.kc .v.t{font-size:14px}.ch2{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}.kc,.chart{break-inside:avoid}table tr{break-inside:avoid}`;
+  if(orient==="land")fix+="@page{size:A4 landscape;margin:7mm}";
   const old=document.getElementById("printFrame");if(old)old.remove();
   const f=document.createElement("iframe");f.id="printFrame";f.setAttribute("aria-hidden","true");
   f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
@@ -981,7 +988,8 @@ function runReport(){
   buckets.forEach(k=>k.v=ev.filter(l=>l.at>=k.a&&l.at<k.b&&l.action==="REQUEST").length);
   const mx=Math.max(1,...buckets.map(k=>k.v));
   const bars=o=>{const e=Object.entries(o).sort((a,b)=>b[1]-a[1]);const m=Math.max(1,...e.map(x=>x[1]));return e.length?e.map(([k,v])=>`<div class="bar"><span>${esc(k)}</span><i style="width:${v/m*100}%"></i><b class="num">${v}</b></div>`).join(""):'<p class="mut sm">None in this period.</p>'};
-  lastRep={R,bu,ev};
+  const PD=perDayData(ev,buckets,R,bu);
+  lastRep={R,bu,ev,PD};
   out.innerHTML=`<h2 class="h2" style="font-size:18px">${esc(R.lab)}${bu?" · "+esc(bu):""}</h2>
   ${joSummary(J,R)}
   <h3 class="secth">Workflow activity</h3>
@@ -990,6 +998,7 @@ function runReport(){
    <div class="card"><b>Requests received over the period</b><div class="cols" style="margin-top:14px">${buckets.map(k=>`<div style="height:${k.v/mx*100}%" title="${esc(k.l)}: ${k.v}">${k.v?`<span>${k.v}</span>`:""}</div>`).join("")}</div><div class="cl">${buckets.map((k,i)=>`<span>${buckets.length>16&&i%3?"":esc(k.l)}</span>`).join("")}</div></div>
    <div class="card"><b>Average time per step</b> <span class="mut sm">(jobs confirmed done in this period: ${closed.length})</span><table style="margin-top:6px"><tbody>${segRows.map(([l,v],i)=>`<tr${i===segRows.length-1?' style="font-weight:700"':""}><td>${l}</td><td class="num">${dur(v)}</td></tr>`).join("")}</tbody></table></div>
   </div>
+  ${perDayTable(PD)}
   ${purchaseReport(J,R)}
   <div class="grid2" style="margin-top:16px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
    <div class="card"><b>Requests by business unit</b><div style="margin-top:8px">${bars(byBU)}</div></div>
@@ -1111,7 +1120,11 @@ function vSettings(){
 }
 async function settingsAct(a,arg){
   if(a==="soaPrint"||a==="soaCsv")return soaAct(a);
+  if(a==="iqCsv"||a==="iqPrint"||a==="iqJpg")return iqAct(a);
   if(a==="csv"){const b=new Blob([repCSV()],{type:"text/csv"});const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download=`CM_Summary_${lastRep?.R.lab.replace(/[^\w]+/g,"_")}.csv`;document.body.appendChild(l);l.click();l.remove();return toast("CSV downloaded (if blocked here, use Copy CSV).")}
+  if(a==="perDayCsv"){if(!lastRep)return;const P=lastRep.PD,q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
+    const L=[[P.head,...P.bus,"Total"],...P.rows.map(r=>[r.l,...r.c,r.t]),["Total",...P.colT,P.all]].map(r=>r.map(q).join(",")).join("\r\n");
+    const b=new Blob([L],{type:"text/csv"});const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download=`Requests_per_day_${lastRep.R.lab.replace(/[^\w]+/g,"_")}.csv`;document.body.appendChild(l);l.click();l.remove();return toast("Downloaded.")}
   if(a==="copyCsv"){try{await navigator.clipboard.writeText(repCSV());toast("CSV copied — paste into Excel.")}catch(e){toast("Copy was blocked.")}return}
   if(a==="printRep"){$("#printArea").innerHTML=`<div class="paper"><div class="ph"><img src="${LOGO}" alt=""><div class="tt">CORRECTIVE MAINTENANCE SUMMARY<span class="cd">${esc(lastRep?.R.lab||"")}</span></div></div>${$("#rOut").innerHTML}<div class="sig"><div><div class="ln">${esc(S.users.find(u=>u.role==="SPEC")?.name||"")}</div>Prepared by</div><div><div class="ln">${esc(S.users.find(u=>u.role==="MGR")?.name||"")}</div>Noted by</div><div><div class="ln">Engr. Michael Rodulfo</div>Approved by</div></div></div>`;printPaper("Corrective Maintenance Summary");return}
   if(a==="editUser"){const u=S.users.find(x=>x.id===arg)||{id:"",name:"",role:"REQ",bu:""};modal(`<h3>${u.id?"Edit user":"Add user"}</h3><label>Name</label><input id="uN" value="${esc(u.name)}"><label>Role</label><select id="uR">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${u.role===k?"selected":""}>${v}</option>`).join("")}</select><label>Business unit (requesters)</label><input id="uB" list="bul" value="${esc(u.bu)}"><datalist id="bul">${(S.settings.bus||[]).map(b=>`<option value="${esc(b)}">`).join("")}</datalist><label>${u.id?"New password (leave blank to keep)":"Password"}</label><input id="uP" type="password" autocomplete="new-password"><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="close">Cancel</button><button class="btn p" data-act="saveUser" data-arg="${esc(u.id)}">Save</button></div>`);return}
@@ -1152,7 +1165,7 @@ async function settingsAct(a,arg){
 document.addEventListener("change",e=>{if(e.target.id==="restore"&&e.target.files[0]){if(!me||me.role!=="MGR")return toast("Only the Maintenance Manager can restore backups.");const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d.users||!d.jobs)throw 0;await Store.replaceAll(d);toast("Backup restored.");render()}catch(x){toast("Not a valid backup file.")}};r.readAsText(e.target.files[0])}});
 
 /* ===================== VERSION CHECK ===================== */
-const APP_VER="2026.12.16-1";
+const APP_VER="2026.12.18-1";
 async function checkVersion(){
   if(location.protocol==="file:")return;
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const APP_VER="([^"]+)"/);
@@ -1204,20 +1217,21 @@ document.addEventListener("focusout",e=>{if(e.target===acEl)setTimeout(()=>{if(d
 window.addEventListener("resize",acHide);
 
 /* ===================== SAVE FORM AS JPEG (for Messenger / paperless) ===================== */
-let printAsJpg=false;
+let printAsJpg=false,jpgWide=false;
 const H2C_SRC=["https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js","https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"];
 async function loadH2C(){if(window.html2canvas)return;let last;for(const u of H2C_SRC){try{await loadScript(u);if(window.html2canvas)return}catch(e){last=e}}throw last||new Error("image tool could not load")}
 async function saveJpeg(title){
   toast("Preparing image…");
   try{await loadH2C()}catch(e){return toast("Could not load the image tool — check the internet connection and try again.")}
+  const W=jpgWide?1500:820;jpgWide=false;
   const inner=$("#printArea").innerHTML,css=[...document.querySelectorAll("style")].map(x=>x.textContent).join("\n");
-  const fix=`:root{color-scheme:light!important}html,body{background:#fff!important;color:#000;margin:0}#printArea{display:block!important;padding:22px;background:#fff;width:820px;box-sizing:border-box}#printArea .paper{border:0;max-width:none;margin:0;box-shadow:none}#printArea,#printArea *{-webkit-print-color-adjust:exact;print-color-adjust:exact}`;
+  const fix=`:root{color-scheme:light!important}html,body{background:#fff!important;color:#000;margin:0}#printArea{display:block!important;padding:22px;background:#fff;width:${W}px;box-sizing:border-box}#printArea .scroll{overflow:visible!important;max-height:none!important}.noPrint{display:none!important}#printArea .paper{border:0;max-width:none;margin:0;box-shadow:none}#printArea,#printArea *{-webkit-print-color-adjust:exact;print-color-adjust:exact}`;
   const old=document.getElementById("jpgFrame");if(old)old.remove();
-  const f=document.createElement("iframe");f.id="jpgFrame";f.setAttribute("aria-hidden","true");f.style.cssText="position:fixed;left:-10000px;top:0;width:860px;height:1200px;border:0";
+  const f=document.createElement("iframe");f.id="jpgFrame";f.setAttribute("aria-hidden","true");f.style.cssText=`position:fixed;left:-10000px;top:0;width:${W+40}px;height:1200px;border:0`;
   document.body.appendChild(f);const d=f.contentDocument;
   d.open();d.write(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><style>${css}</style><style>${fix}</style></head><body><div id="printArea">${inner}</div></body></html>`);d.close();
   await new Promise(r=>{const im=[...d.images].filter(i=>!i.complete);if(!im.length)return setTimeout(r,120);let n=im.length;im.forEach(i=>i.onload=i.onerror=()=>{if(--n<=0)r()});setTimeout(r,2500)});
-  let canvas;try{canvas=await window.html2canvas(d.getElementById("printArea"),{scale:2,backgroundColor:"#ffffff",useCORS:true,logging:false,windowWidth:860})}catch(e){console.error(e);f.remove();return toast("Could not create the image in this browser.")}
+  let canvas;try{canvas=await window.html2canvas(d.getElementById("printArea"),{scale:2,backgroundColor:"#ffffff",useCORS:true,logging:false,windowWidth:W+40})}catch(e){console.error(e);f.remove();return toast("Could not create the image in this browser.")}
   f.remove();
   const name=String(title||"Form").replace(/[\\/:*?"<>|]+/g,"").replace(/\s+/g,"_")+".jpg";
   const blob=await new Promise(r=>canvas.toBlob(r,"image/jpeg",0.9));const url=URL.createObjectURL(blob);
@@ -1251,6 +1265,95 @@ function vCancelled(){
   ${L.map(({j,c})=>`<tr><td><a href="#" data-open="${esc(j.id)}">${esc(j.bu)} REF ${esc(j.refNo)}</a>${j.joNo?`<div class="sm">${esc(j.joNo)}</div>`:""}</td><td>${esc(j.equipment||"")}</td><td>${esc(j.bu||"")}</td><td>${fmtDT(c.at)}</td><td>${esc(c.by||"")}<div class="sm mut">${esc(ROLES[c.role]||"")}</div></td><td>${esc(ST[c.from]?.t||c.from||"")}</td><td>${esc(c.note||j.cancelReason||"")}</td></tr>`).join("")||'<tr><td colspan="7" class="mut">No cancelled requests or Job Orders.</td></tr>'}
   </tbody></table></div></div>`;
 }
+/* ===================== REQUESTS PER DAY BY BUSINESS UNIT ===================== */
+function perDayData(ev,buckets,R,bu){
+  const req=ev.filter(l=>l.action==="REQUEST");
+  let bus=bu?[bu]:[...(S.settings.bus||[])];req.forEach(l=>{if(l.j.bu&&!bus.includes(l.j.bu))bus.push(l.j.bu)});
+  const head=R.type==="day"?"Time":R.type==="year"?"Month":"Date";
+  const lab=k=>R.type==="day"||R.type==="year"?k.l:new Date(k.a).toLocaleDateString("en-US",{month:"short",day:"numeric",weekday:"short"});
+  const rows=buckets.map(k=>{const c=bus.map(b=>req.filter(l=>l.at>=k.a&&l.at<k.b&&l.j.bu===b).length);return{l:lab(k),c,t:c.reduce((a,b)=>a+b,0)}});
+  const colT=bus.map((b,i)=>rows.reduce((a,r)=>a+r.c[i],0));const all=colT.reduce((a,b)=>a+b,0);
+  const days=rows.filter(r=>r.t>0).length;
+  return{head,bus,rows,colT,all,days,avg:R.type!=="day"&&rows.length?all/Math.max(1,buckets.filter(k=>k.a<=Date.now()).length):null,peak:rows.reduce((m,r)=>r.t>(m?.t||0)?r:m,null)};
+}
+function perDayTable(P){
+  const z=v=>v?`<b>${v}</b>`:`<span class="mut">0</span>`;
+  return `<div class="card pdCard" style="margin-top:16px"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><b>Job requests per ${P.head==="Time"?"time of day":P.head==="Month"?"month":"day"} by business unit</b>
+  <div class="sm mut">${P.all} request(s) in the period${P.avg!=null?` · average ${P.avg.toFixed(1)} per ${P.head==="Month"?"month":"day"}`:""}${P.peak&&P.peak.t?` · busiest: ${esc(P.peak.l)} (${P.peak.t})`:""}</div></div>
+  <button class="btn" data-act="perDayCsv">Download CSV</button></div>
+  <div class="scroll" style="margin-top:8px"><table class="pdT"><thead><tr><th>${P.head}</th>${P.bus.map(b=>`<th class="num">${esc(b)}</th>`).join("")}<th class="num">Total</th></tr></thead><tbody>
+  ${P.rows.map(r=>`<tr class="${r.t?"":"pdZero"}"><td style="white-space:nowrap">${esc(r.l)}</td>${r.c.map(v=>`<td class="num">${z(v)}</td>`).join("")}<td class="num">${z(r.t)}</td></tr>`).join("")}
+  </tbody><tfoot><tr><td><b>Total</b></td>${P.colT.map(v=>`<td class="num"><b>${v}</b></td>`).join("")}<td class="num"><b>${P.all}</b></td></tr></tfoot></table></div></div>`;
+}
+/* ===================== ISSUED PARTS DASHBOARD (Warehouse only, from Withdrawal Slips) ===================== */
+const iqDef=()=>{const d=new Date();return{from:`${d.getFullYear()}-${pad(d.getMonth()+1)}-01`,to:toDateInput()}};
+let IQ={...iqDef(),bu:"",q:""};
+const canIQ=()=>!!me&&me.role==="WH";
+function iqRows(){
+  return allWS().flatMap(w=>(w.lines||[]).map((l,i)=>({at:w.at,ws:w.wsNo,wsId:w.id,rs:w.rsNo||"",jo:w.j.joNo||"",jobId:w.j.id,equip:w.j.equipment||"",plate:w.plateNo||w.j.equipmentId||"",bu:w.j.bu||"",
+    qty:Number(l.qty)||0,um:l.um||"",desc:l.desc||"",rcv:w.receivedBy||"",del:w.deliveredBy||"",rel:w.releasedBy||"",appr:w.approvedBy||"",rem:w.remarks||"",cx:w.j.status==="CANCELLED"})));
+}
+function iqFilter(){
+  const a=fromDateInput(IQ.from||iqDef().from),b=fromDateInput(IQ.to||toDateInput())+864e5,q=IQ.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return iqRows().filter(r=>r.at>=a&&r.at<b&&(!IQ.bu||r.bu===IQ.bu)&&(!q.length||q.every(w=>[r.ws,r.rs,r.jo,r.equip,r.plate,r.bu,r.desc,r.rcv,r.del,r.rel,r.rem].join(" ").toLowerCase().includes(w)))).sort((x,y)=>y.at-x.at);
+}
+function iqReturns(){
+  const a=fromDateInput(IQ.from||iqDef().from),b=fromDateInput(IQ.to||toDateInput())+864e5;
+  return S.jobs.flatMap(j=>(j.returns||[]).filter(r=>r.status==="RECEIVED"&&r.rcvAt>=a&&r.rcvAt<b&&(!IQ.bu||j.bu===IQ.bu)).flatMap(r=>r.lines.map(l=>({at:r.rcvAt,rt:r.rtNo,jo:j.joNo||"",jobId:j.id,equip:j.equipment||"",desc:l.desc,qty:l.qty,um:l.unit||"",reason:l.reason||"",by:r.by,rcvBy:r.rcvBy||""})))).sort((x,y)=>y.at-x.at);
+}
+function vIssued(){
+  return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h1 class="h2" style="margin:0">Issued Parts — Withdrawal Slip summary</h1>
+  <div class="row"><button class="btn" data-act="iqCsv">Download CSV</button><button class="btn" data-act="iqJpg">Save as JPEG</button><button class="btn p" data-act="iqPrint">Print</button></div></div>
+  <div class="row" style="gap:8px;margin:12px 0 0;flex-wrap:wrap;align-items:flex-end">
+   <label class="sm" style="font-weight:700">From<input id="iqFrom" type="date" value="${esc(IQ.from)}" style="display:block;width:auto"></label>
+   <label class="sm" style="font-weight:700">To<input id="iqTo" type="date" value="${esc(IQ.to)}" style="display:block;width:auto"></label>
+   <label class="sm" style="font-weight:700">Business unit<select id="iqBU" style="display:block;width:auto"><option value="">All business units</option>${(S.settings.bus||[]).map(b=>`<option ${IQ.bu===b?"selected":""}>${esc(b)}</option>`).join("")}</select></label>
+   <label class="sm" style="font-weight:700;flex:1 1 220px">Search<input id="iqQ" value="${esc(IQ.q)}" placeholder="Part, equipment, WS no., JO, receiver…" style="display:block"></label>
+   <span class="sm"><a href="#" data-iqp="today">Today</a> · <a href="#" data-iqp="week">This week</a> · <a href="#" data-iqp="month">This month</a> · <a href="#" data-iqp="all">All</a></span>
+  </div></div><div id="iqOut" style="margin-top:12px"></div>`;
+}
+function iqPaper(){
+  const R=iqFilter(),RT=iqReturns(),a=fromDateInput(IQ.from||iqDef().from),b=fromDateInput(IQ.to||toDateInput())+864e5;
+  const uniq=k=>new Set(R.map(r=>r[k]).filter(Boolean)).size;
+  const days=[];for(let t=a;t<b&&days.length<400;t+=864e5)days.push(t);
+  const perDay=days.length<=62?days.map(t=>({l:new Date(t).toLocaleDateString("en-US",{month:"short",day:"numeric"}),v:R.filter(r=>r.at>=t&&r.at<t+864e5).length})):null;
+  const top=(key,lab)=>{const m=new Map();R.forEach(r=>{const k=key(r);if(!k)return;const o=m.get(k)||{k,n:0,q:{}};o.n++;o.q[r.um||""]=(o.q[r.um||""]||0)+r.qty;m.set(k,o)});
+    const L=[...m.values()].sort((x,y)=>y.n-x.n).slice(0,10),mx=Math.max(1,...L.map(o=>o.n));
+    return L.length?L.map(o=>`<div class="iqBar"><div class="iqBl" title="${esc(o.k)}">${esc(o.k)}</div><div class="iqBt"><div style="width:${o.n/mx*100}%"></div></div><div class="iqBn">${o.n}×${lab?` · ${Object.entries(o.q).map(([u,q])=>`${qn(q)} ${esc(u)}`).join(", ")}`:""}</div></div>`).join(""):`<p class="mut sm">Nothing issued in this period.</p>`};
+  const lab=`${new Date(a).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})} – ${new Date(b-1).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})}${IQ.bu?" · "+IQ.bu:""}${IQ.q?` · “${IQ.q}”`:""}`;
+  return `<div class="paper iqP"><div class="ph"><img src="${LOGO}" alt=""><div class="tt">ISSUED PARTS SUMMARY<span class="cd">From Withdrawal Slips (F-IM-2.1a) · ${esc(lab)}</span></div></div>
+  <div class="kpis">${[["Withdrawal slips",uniq("ws")],["Items issued",R.length],["Job Orders served",uniq("jo")],["Equipment served",uniq("equip")],["Returns received",RT.length]].map(([l,v])=>`<div class="kc"><div class="l">${l}</div><div class="v">${v}</div></div>`).join("")}</div>
+  <div class="grid2">${perDay?`<div class="card chart"><b>Items issued per day</b>${svgChart(perDay,"bar",v=>String(Math.round(v)))}</div>`:""}
+   <div class="card"><b>Most issued parts</b> <span class="sm mut">(times issued · total quantity)</span><div style="margin-top:8px">${top(r=>r.desc,true)}</div></div>
+   <div class="card"><b>Equipment with most items issued</b><div style="margin-top:8px">${top(r=>r.equip,false)}</div></div></div>
+  <h3 class="secth">All parts issued <span class="sm mut" style="font-weight:400">— ${R.length} item(s), newest first</span></h3>
+  <div class="scroll"><table class="iqT"><thead><tr><th>Date issued</th><th>Time released</th><th>WS No.</th><th>JO No.</th><th>Equipment</th><th>Plate No.</th><th>BU</th><th class="num">Qty</th><th>Unit</th><th>Particulars</th><th>Received by</th><th>Delivered by</th><th>Released by</th><th>Ref RS No.</th><th>Remarks</th><th class="noPrint"></th></tr></thead><tbody>
+  ${R.map(r=>{const d=new Date(r.at);return `<tr${r.cx?' class="iqCx" title="Job Order was cancelled"':""}><td style="white-space:nowrap">${mdy(r.at)}</td><td>${pad(d.getHours())}:${pad(d.getMinutes())}</td><td style="white-space:nowrap"><b>${esc(r.ws)}</b></td><td style="white-space:nowrap"><a href="#" data-open="${esc(r.jobId)}">${esc(r.jo)}</a>${r.cx?' <span class="sm">(cancelled)</span>':""}</td><td>${esc(r.equip)}</td><td>${esc(r.plate)}</td><td>${esc(r.bu)}</td><td class="num"><b>${qn(r.qty)}</b></td><td>${esc(r.um)}</td><td>${esc(r.desc)}</td><td>${esc(r.rcv)}</td><td>${esc(r.del)}</td><td>${esc(r.rel)}</td><td>${esc(r.rs)}</td><td class="sm">${esc(r.rem)}</td><td class="noPrint"><button class="btn sm" data-act="printWS" data-arg="${esc(r.wsId)}" title="Reprint ${esc(r.ws)}">🖨</button></td></tr>`}).join("")||'<tr><td colspan="16" class="mut" style="text-align:center;padding:14px">No parts issued in this period.</td></tr>'}
+  </tbody></table></div>
+  ${RT.length?`<h3 class="secth">Excess parts returned to the warehouse <span class="sm mut" style="font-weight:400">— ${RT.length} item(s)</span></h3>
+  <div class="scroll"><table class="iqT"><thead><tr><th>Date received</th><th>Return no.</th><th>JO No.</th><th>Equipment</th><th class="num">Qty</th><th>Unit</th><th>Particulars</th><th>Reason</th><th>Returned by</th><th>Received by</th></tr></thead><tbody>
+  ${RT.map(r=>`<tr><td style="white-space:nowrap">${mdy(r.at)}</td><td><b>${esc(r.rt)}</b></td><td><a href="#" data-open="${esc(r.jobId)}">${esc(r.jo)}</a></td><td>${esc(r.equip)}</td><td class="num"><b>${qn(r.qty)}</b></td><td>${esc(r.um)}</td><td>${esc(r.desc)}</td><td class="sm">${esc(r.reason)}</td><td>${esc(r.by)}</td><td>${esc(r.rcvBy)}</td></tr>`).join("")}</tbody></table></div>`:""}
+  </div>`;
+}
+let iqLast="";
+function runIQ(){const o=$("#iqOut");if(!o)return;o.innerHTML=iqPaper()}
+function iqCSV(){const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
+  return [["Date issued","Time released","WS No.","JO No.","Equipment","Plate No.","Business unit","Qty","Unit","Particulars","Received by","Delivered by","Released by","Approved by","Ref RS No.","Remarks","JO cancelled"].map(q).join(","),
+    ...iqFilter().map(r=>{const d=new Date(r.at);return[toDateInput(r.at),`${pad(d.getHours())}:${pad(d.getMinutes())}`,r.ws,r.jo,r.equip,r.plate,r.bu,r.qty,r.um,r.desc,r.rcv,r.del,r.rel,r.appr,r.rs,r.rem,r.cx?"Yes":""].map(q).join(",")})].join("\r\n")}
+document.addEventListener("input",e=>{if(view!=="issued")return;if(e.target.id==="iqQ"){IQ.q=e.target.value;runIQ()}});
+document.addEventListener("change",e=>{if(view!=="issued")return;const t=e.target;if(t.id==="iqFrom"){IQ.from=t.value;runIQ()}if(t.id==="iqTo"){IQ.to=t.value;runIQ()}if(t.id==="iqBU"){IQ.bu=t.value;runIQ()}});
+document.addEventListener("click",e=>{const p=e.target.closest&&e.target.closest("[data-iqp]");if(!p||view!=="issued")return;e.preventDefault();const d=new Date(),k=p.dataset.iqp;
+  if(k==="today")IQ.from=IQ.to=toDateInput();
+  if(k==="week"){const s=new Date(d);s.setDate(d.getDate()-((d.getDay()+6)%7));IQ.from=toDateInput(s.getTime());IQ.to=toDateInput()}
+  if(k==="month"){Object.assign(IQ,iqDef())}
+  if(k==="all"){const t=Math.min(Date.now(),...allWS().map(w=>w.at));IQ.from=toDateInput(t);IQ.to=toDateInput()}
+  render()});
+function iqAct(a){
+  if(!canIQ())return toast("Only the Warehouse can open the Issued Parts summary.");
+  if(a==="iqCsv"){const b=new Blob(["\ufeff"+iqCSV()],{type:"text/csv"});const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download=`Issued_Parts_${IQ.from}_to_${IQ.to}.csv`;document.body.appendChild(l);l.click();l.remove();return toast("Downloaded.")}
+  if(a==="iqPrint"||a==="iqJpg"){$("#printArea").innerHTML=iqPaper();if(a==="iqJpg"){printAsJpg=true;jpgWide=true}return printPaper(`Issued Parts ${IQ.from} to ${IQ.to}`,"land")}
+}
+
 /* ===================== JOB ORDER NUMBERING: BBB vs BBC ===================== */
 const JO_BBC_START=30001;
 const joIsBBC=bu=>/^\s*BBC\b/i.test(String(bu||""));
