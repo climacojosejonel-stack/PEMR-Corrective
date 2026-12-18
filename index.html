@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -220,6 +220,9 @@ table.rt td.hi{color:var(--bad);font-weight:700}table.rt td.av{color:light-dark(
 <style>.iqT{font-size:12.5px}.iqT td,.iqT th{padding:4px 6px;vertical-align:top}.iqT tr.iqCx td{opacity:.55;text-decoration:line-through}
 .iqP{max-width:none!important}.card.iqP .ph img{height:44px}.card.iqP .ph .tt{color:inherit}.iqBar{display:grid;grid-template-columns:42% 1fr 120px;gap:8px;align-items:center;font-size:12.5px;margin:4px 0}.iqBl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.iqBt{background:light-dark(#efe7d6,#2f2a24);border-radius:4px;height:12px;overflow:hidden}.iqBt div{background:#7A1F2B;height:100%}.iqBn{white-space:nowrap;color:var(--mut);text-align:right}
 @media print{.noPrint{display:none!important}.iqT{font-size:8.5px}.iqP .kpis{grid-template-columns:repeat(5,1fr)!important}}</style>
+<style>.mqTabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}.mqTabs button{border:1px solid var(--line);background:transparent;color:inherit;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.mqTabs button.on{background:#7A1F2B;color:#fff;border-color:#7A1F2B}.mqN{font-weight:700}.mqM{background:#C9A227;color:#000;border-radius:999px;padding:0 7px;font-size:11px;font-weight:700}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{border:0;background:transparent;color:inherit;padding:5px 10px;font:inherit;font-size:12.5px;cursor:pointer}.seg button.on{background:#C9A227;color:#000;font-weight:700}</style>
 <div id="printArea"></div>
 
 <script>
@@ -473,9 +476,10 @@ function vDash(){
   <div class="mut sm" style="margin-bottom:6px">Corrective maintenance flow · gold border = your desk · tap a step to see its jobs${S.settings.sample?" · showing sample data":""}</div>
   <div class="flow">${flow}</div>
   <div class="grid2">
-    <div class="card"><h2 class="h2">Your queue</h2>${jobTable(mine,"No jobs need your action right now.")}</div>
+    ${me.role==="MGR"?mgrQueue(J):`<div class="card"><h2 class="h2">Your queue</h2>${jobTable(mine,"No jobs need your action right now.")}</div>`}
     <div class="card"><h2 class="h2">Latest activity</h2><div class="feed">${acts.map(l=>`<div><time>${fmtDT(l.at)}</time><b>${esc(ACTION_LABEL[l.action]||l.action)}</b> — <a href="#" data-open="${esc(l.j.id)}">${esc(l.j.equipment)}</a> <span class="mut">by ${esc(l.by)}</span></div>`).join("")||'<p class="mut">No activity yet.</p>'}</div></div>
-  </div>`;
+  </div>
+  ${me.role==="MGR"?joDailyCard(J):""}`;
 }
 const firstAt=(j,a)=>(j.log.find(l=>l.action===a)||{}).at;
 const lastAt=(j,a)=>{const l=[...j.log].reverse().find(l=>l.action===a);return l?l.at:undefined};
@@ -1165,7 +1169,7 @@ async function settingsAct(a,arg){
 document.addEventListener("change",e=>{if(e.target.id==="restore"&&e.target.files[0]){if(!me||me.role!=="MGR")return toast("Only the Maintenance Manager can restore backups.");const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d.users||!d.jobs)throw 0;await Store.replaceAll(d);toast("Backup restored.");render()}catch(x){toast("Not a valid backup file.")}};r.readAsText(e.target.files[0])}});
 
 /* ===================== VERSION CHECK ===================== */
-const APP_VER="2026.12.18-2";
+const APP_VER="2026.12.18-3";
 async function checkVersion(){
   if(location.protocol==="file:")return;
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const APP_VER="([^"]+)"/);
@@ -1354,6 +1358,38 @@ function iqAct(a){
   if(a==="iqPrint"||a==="iqJpg"){$("#printArea").innerHTML=iqPaper(true);if(a==="iqJpg"){printAsJpg=true;jpgWide=true}return printPaper(`Issued Parts ${IQ.from} to ${IQ.to}`,"land")}
 }
 
+/* ===================== MANAGER: QUEUE BY BUSINESS UNIT + JOs CREATED DAILY ===================== */
+let MQ={bu:"",scope:"mine",days:14};
+function mqBUs(J){const b=[...(S.settings.bus||[])];J.forEach(j=>{if(j.bu&&!b.includes(j.bu))b.push(j.bu)});return b}
+function mgrQueue(J){
+  const open=J.filter(j=>!["CLOSED","CANCELLED"].includes(j.status));
+  const pool=MQ.scope==="mine"?open.filter(isMine):open;
+  const bus=mqBUs(J);if(MQ.bu&&!bus.includes(MQ.bu))MQ.bu="";
+  const n=b=>pool.filter(j=>!b||j.bu===b).length,m=b=>open.filter(j=>isMine(j)&&(!b||j.bu===b)).length;
+  const list=pool.filter(j=>!MQ.bu||j.bu===MQ.bu).sort((a,b)=>(isMine(b)-isMine(a)));
+  return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:6px"><h2 class="h2" style="margin:0">Queue by business unit</h2>
+   <div class="seg"><button data-mqs="mine" class="${MQ.scope==="mine"?"on":""}">Waiting for me</button><button data-mqs="all" class="${MQ.scope==="all"?"on":""}">All open jobs</button></div></div>
+   <div class="mqTabs">${[["","All"],...bus.map(b=>[b,b])].map(([k,l])=>`<button data-mqb="${esc(k)}" class="${MQ.bu===k?"on":""}">${esc(l)} <span class="mqN">${n(k)}</span>${MQ.scope==="all"&&m(k)?`<span class="mqM" title="Waiting for you">${m(k)}</span>`:""}</button>`).join("")}</div>
+   ${MQ.scope==="all"?`<p class="sm mut" style="margin:4px 0 6px">Gold count = jobs waiting for your action.</p>`:""}
+   ${jobTable(list,MQ.scope==="mine"?`No jobs need your action${MQ.bu?" for "+esc(MQ.bu):""} right now.`:`No open jobs${MQ.bu?" for "+esc(MQ.bu):""}.`)}</div>`;
+}
+function joDailyCard(J){
+  const bus=mqBUs(J),D=864e5,t0=new Date();t0.setHours(0,0,0,0);const start=t0.getTime()-(MQ.days-1)*D;
+  const ev=J.filter(j=>j.joNo).map(j=>({j,at:firstAt(j,"JO")})).filter(x=>x.at&&x.at>=start);
+  const rows=[];for(let i=0;i<MQ.days;i++){const a=t0.getTime()-i*D,b=a+D;const c=bus.map(bu=>ev.filter(x=>x.at>=a&&x.at<b&&x.j.bu===bu).length);rows.push({a,c,t:c.reduce((x,y)=>x+y,0),bbb:ev.filter(x=>x.at>=a&&x.at<b&&!joIsBBC(x.j.bu)).length,bbc:ev.filter(x=>x.at>=a&&x.at<b&&joIsBBC(x.j.bu)).length})}
+  const colT=bus.map((b,i)=>rows.reduce((s,r)=>s+r.c[i],0)),all=colT.reduce((a,b)=>a+b,0),today=rows[0].t,yest=rows[1]?rows[1].t:0;
+  const z=v=>v?`<b>${v}</b>`:`<span class="mut">0</span>`;
+  return `<div class="card" style="margin-top:14px"><div class="row" style="justify-content:space-between;align-items:center"><h2 class="h2" style="margin:0">Job Orders created daily</h2>
+   <select id="mqDays" style="width:auto">${[7,14,31].map(d=>`<option value="${d}" ${MQ.days===d?"selected":""}>Last ${d} days</option>`).join("")}</select></div>
+   <div class="kpis" style="margin:10px 0"><div class="kpi"><div class="v">${today}</div><div class="l">Created today</div></div><div class="kpi"><div class="v">${yest}</div><div class="l">Yesterday</div></div><div class="kpi"><div class="v">${all}</div><div class="l">Last ${MQ.days} days</div></div><div class="kpi"><div class="v">${(all/MQ.days).toFixed(1)}</div><div class="l">Average per day</div></div></div>
+   <div class="scroll"><table class="pdT"><thead><tr><th>Date</th>${bus.map(b=>`<th class="num">${esc(b)}</th>`).join("")}<th class="num">BBB series</th><th class="num">BBC series</th><th class="num">Total</th></tr></thead><tbody>
+   ${rows.map((r,i)=>`<tr class="${r.t?"":"pdZero"}"><td style="white-space:nowrap">${i===0?"<b>Today</b> · ":i===1?"Yesterday · ":""}${new Date(r.a).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})}</td>${r.c.map(v=>`<td class="num">${z(v)}</td>`).join("")}<td class="num">${z(r.bbb)}</td><td class="num">${z(r.bbc)}</td><td class="num">${z(r.t)}</td></tr>`).join("")}
+   </tbody><tfoot><tr><td><b>Total</b></td>${colT.map(v=>`<td class="num"><b>${v}</b></td>`).join("")}<td class="num"><b>${rows.reduce((s,r)=>s+r.bbb,0)}</b></td><td class="num"><b>${rows.reduce((s,r)=>s+r.bbc,0)}</b></td><td class="num"><b>${all}</b></td></tr></tfoot></table></div>
+   <p class="sm mut" style="margin:6px 0 0">Counts each Job Order on the day its JO number was created (extra JOs for other sections included; cancelled JOs still count on the day they were made).</p></div>`;
+}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-mqb],[data-mqs]");if(!t||view!=="dash"||me?.role!=="MGR")return;
+  if(t.dataset.mqb!==undefined)MQ.bu=t.dataset.mqb;if(t.dataset.mqs)MQ.scope=t.dataset.mqs;render()});
+document.addEventListener("change",e=>{if(e.target.id==="mqDays"&&view==="dash"){MQ.days=Number(e.target.value)||14;render()}});
 /* ===================== JOB ORDER NUMBERING: BBB vs BBC ===================== */
 const JO_BBC_START=30001;
 const joIsBBC=bu=>/^\s*BBC\b/i.test(String(bu||""));
