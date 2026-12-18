@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -218,7 +218,7 @@ table.rt td.hi{color:var(--bad);font-weight:700}table.rt td.av{color:light-dark(
 #chatAsk{background:light-dark(#fbf3d9,#3a2f17);font-size:13px;padding:8px 12px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px;align-items:center}#chatAsk.hide{display:none}#chatAsk .btn{padding:4px 10px;font-size:12px}</style>
 <style>.pdT td,.pdT th{padding:4px 8px}.pdT tr.pdZero td{opacity:.55}.pdT tfoot td{border-top:2px solid var(--line);background:light-dark(#fbf3d9,#3a2f17)}@media print{.pdCard .btn{display:none}}</style>
 <style>.iqT{font-size:12.5px}.iqT td,.iqT th{padding:4px 6px;vertical-align:top}.iqT tr.iqCx td{opacity:.55;text-decoration:line-through}
-.iqP{max-width:none!important}.iqBar{display:grid;grid-template-columns:42% 1fr 120px;gap:8px;align-items:center;font-size:12.5px;margin:4px 0}.iqBl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.iqBt{background:light-dark(#efe7d6,#2f2a24);border-radius:4px;height:12px;overflow:hidden}.iqBt div{background:#7A1F2B;height:100%}.iqBn{white-space:nowrap;color:var(--mut);text-align:right}
+.iqP{max-width:none!important}.card.iqP .ph img{height:44px}.card.iqP .ph .tt{color:inherit}.iqBar{display:grid;grid-template-columns:42% 1fr 120px;gap:8px;align-items:center;font-size:12.5px;margin:4px 0}.iqBl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.iqBt{background:light-dark(#efe7d6,#2f2a24);border-radius:4px;height:12px;overflow:hidden}.iqBt div{background:#7A1F2B;height:100%}.iqBn{white-space:nowrap;color:var(--mut);text-align:right}
 @media print{.noPrint{display:none!important}.iqT{font-size:8.5px}.iqP .kpis{grid-template-columns:repeat(5,1fr)!important}}</style>
 <div id="printArea"></div>
 
@@ -1165,7 +1165,7 @@ async function settingsAct(a,arg){
 document.addEventListener("change",e=>{if(e.target.id==="restore"&&e.target.files[0]){if(!me||me.role!=="MGR")return toast("Only the Maintenance Manager can restore backups.");const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d.users||!d.jobs)throw 0;await Store.replaceAll(d);toast("Backup restored.");render()}catch(x){toast("Not a valid backup file.")}};r.readAsText(e.target.files[0])}});
 
 /* ===================== VERSION CHECK ===================== */
-const APP_VER="2026.12.18-1";
+const APP_VER="2026.12.18-2";
 async function checkVersion(){
   if(location.protocol==="file:")return;
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const APP_VER="([^"]+)"/);
@@ -1312,7 +1312,7 @@ function vIssued(){
    <span class="sm"><a href="#" data-iqp="today">Today</a> · <a href="#" data-iqp="week">This week</a> · <a href="#" data-iqp="month">This month</a> · <a href="#" data-iqp="all">All</a></span>
   </div></div><div id="iqOut" style="margin-top:12px"></div>`;
 }
-function iqPaper(){
+function iqPaper(forPrint){
   const R=iqFilter(),RT=iqReturns(),a=fromDateInput(IQ.from||iqDef().from),b=fromDateInput(IQ.to||toDateInput())+864e5;
   const uniq=k=>new Set(R.map(r=>r[k]).filter(Boolean)).size;
   const days=[];for(let t=a;t<b&&days.length<400;t+=864e5)days.push(t);
@@ -1321,7 +1321,7 @@ function iqPaper(){
     const L=[...m.values()].sort((x,y)=>y.n-x.n).slice(0,10),mx=Math.max(1,...L.map(o=>o.n));
     return L.length?L.map(o=>`<div class="iqBar"><div class="iqBl" title="${esc(o.k)}">${esc(o.k)}</div><div class="iqBt"><div style="width:${o.n/mx*100}%"></div></div><div class="iqBn">${o.n}×${lab?` · ${Object.entries(o.q).map(([u,q])=>`${qn(q)} ${esc(u)}`).join(", ")}`:""}</div></div>`).join(""):`<p class="mut sm">Nothing issued in this period.</p>`};
   const lab=`${new Date(a).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})} – ${new Date(b-1).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})}${IQ.bu?" · "+IQ.bu:""}${IQ.q?` · “${IQ.q}”`:""}`;
-  return `<div class="paper iqP"><div class="ph"><img src="${LOGO}" alt=""><div class="tt">ISSUED PARTS SUMMARY<span class="cd">From Withdrawal Slips (F-IM-2.1a) · ${esc(lab)}</span></div></div>
+  return `<div class="${forPrint?"paper ":"card "}iqP"><div class="ph"><img src="${LOGO}" alt=""><div class="tt">ISSUED PARTS SUMMARY<span class="cd">From Withdrawal Slips (F-IM-2.1a) · ${esc(lab)}</span></div></div>
   <div class="kpis">${[["Withdrawal slips",uniq("ws")],["Items issued",R.length],["Job Orders served",uniq("jo")],["Equipment served",uniq("equip")],["Returns received",RT.length]].map(([l,v])=>`<div class="kc"><div class="l">${l}</div><div class="v">${v}</div></div>`).join("")}</div>
   <div class="grid2">${perDay?`<div class="card chart"><b>Items issued per day</b>${svgChart(perDay,"bar",v=>String(Math.round(v)))}</div>`:""}
    <div class="card"><b>Most issued parts</b> <span class="sm mut">(times issued · total quantity)</span><div style="margin-top:8px">${top(r=>r.desc,true)}</div></div>
@@ -1336,7 +1336,7 @@ function iqPaper(){
   </div>`;
 }
 let iqLast="";
-function runIQ(){const o=$("#iqOut");if(!o)return;o.innerHTML=iqPaper()}
+function runIQ(){const o=$("#iqOut");if(!o)return;o.innerHTML=iqPaper(false)}
 function iqCSV(){const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
   return [["Date issued","Time released","WS No.","JO No.","Equipment","Plate No.","Business unit","Qty","Unit","Particulars","Received by","Delivered by","Released by","Approved by","Ref RS No.","Remarks","JO cancelled"].map(q).join(","),
     ...iqFilter().map(r=>{const d=new Date(r.at);return[toDateInput(r.at),`${pad(d.getHours())}:${pad(d.getMinutes())}`,r.ws,r.jo,r.equip,r.plate,r.bu,r.qty,r.um,r.desc,r.rcv,r.del,r.rel,r.appr,r.rs,r.rem,r.cx?"Yes":""].map(q).join(",")})].join("\r\n")}
@@ -1351,7 +1351,7 @@ document.addEventListener("click",e=>{const p=e.target.closest&&e.target.closest
 function iqAct(a){
   if(!canIQ())return toast("Only the Warehouse can open the Issued Parts summary.");
   if(a==="iqCsv"){const b=new Blob(["\ufeff"+iqCSV()],{type:"text/csv"});const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download=`Issued_Parts_${IQ.from}_to_${IQ.to}.csv`;document.body.appendChild(l);l.click();l.remove();return toast("Downloaded.")}
-  if(a==="iqPrint"||a==="iqJpg"){$("#printArea").innerHTML=iqPaper();if(a==="iqJpg"){printAsJpg=true;jpgWide=true}return printPaper(`Issued Parts ${IQ.from} to ${IQ.to}`,"land")}
+  if(a==="iqPrint"||a==="iqJpg"){$("#printArea").innerHTML=iqPaper(true);if(a==="iqJpg"){printAsJpg=true;jpgWide=true}return printPaper(`Issued Parts ${IQ.from} to ${IQ.to}`,"land")}
 }
 
 /* ===================== JOB ORDER NUMBERING: BBB vs BBC ===================== */
