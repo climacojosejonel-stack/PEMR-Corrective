@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -259,6 +259,7 @@ const STAGES = [
 const ST = Object.fromEntries(STAGES.map((s,i)=>[s.k,{...s,i}]));
 const COLORS = {REQUESTED:"#8a5a00",JO_CREATED:"#7A1F2B",RETURNED:"#a3242f",APPROVED:"#2d5f8a",FOR_ISSUANCE:"#6b3fa0",WAITING_PARTS:"#b23a12",IN_REPAIR:"#b25f00",COMPLETED:"#1f7a4d",CLOSED:"#555",CANCELLED:"#999"};
 const SECTIONS = ["Underchassis","Overhauling","Auto-Electrical","Welding / Machining","Painting","Aircon","Tire","Logistics","External Provider"];
+const PAY_HOURLY={"Joenito Jacob":143.75,"Jae Vonne Erodias":106.25,"Roberto Cruz Jr":106.25,"Rommil Balijado":93.75,"Robert Benitez":87.5,"Ric Lawrence Alday":81.25,"Aljohn Valderama":143.75,"Daniel Vizconde":112.5,"Ian Bautista":93.75,"Bryan Sarmiento":75,"Ferdinand Atayde":81.25,"Lowe Remegio":81.25,"Ruffy Maninding":143.75,"John Francis Celosa":93.75,"Aldrin Butuhan":93.75,"Jerome Jose":81.25,"Rex Naelgaz":143.75,"Jeboy Erbite":100,"Marlon Santos":106.25,"Arturo Jacinto":118.75,"Geram Rivera":106.25,"Daniel Bernardo":75,"Lord Bryan Solitario":143.75,"Gerrymy Tantengco":93.75,"Edver Montaya":93.75,"Gary Caparas":81.25,"Luisito Dela Cruz":93.75,"Albert John Dayao":106.25,"Dominador Esquivel":100,"Lorenzo Espiritu":81.25,"Christian Dela Cruz":75,"Rodel Veralde":106.25,"Rey De Jose":93.75,"Anthony Lopez":87.5,"Ranil Bilbao":75,"Emmanuel Lopez":75};
 const PERSONNEL = ["Joenito Jacob","Jae Vonne Erodias","Roberto Cruz Jr","Rommil Balijado","Robert Benitez","Ric Lawrence Alday","Aljohn Valderama","Daniel Vizconde","Ian Bautista","Bryan Sarmiento","Ferdinand Atayde","Lowe Remegio","Ruffy Maninding","John Francis Celosa","Aldrin Butuhan","Jerome Jose","Rex Naelgaz","Jeboy Erbite","Marlon Santos","Arturo Jacinto","Geram Rivera","Daniel Bernardo","Lord Bryan Solitario","Gerrymy Tantengco","Edver Montaya","Gary Caparas","Luisito Dela Cruz","Albert John Dayao","Dominador Esquivel","Lorenzo Espiritu","Christian Dela Cruz","Rodel Veralde"];
 const ACTION_LABEL = {RET_REQ:"Excess parts returned to warehouse",RET_RCV:"Returned parts received by warehouse",RET_VOID:"Parts return cancelled",SECTIONS:"Sections / inspectors updated",REQUEST:"Repair request submitted",EDIT_REQ:"Request edited",CANCEL:"Request cancelled",JO:"Job Order created",RESUBMIT:"Job Order resubmitted",APPROVE:"Job Order approved",RETURN:"Job Order returned",LINK:"Additional Job Order opened from this request",FOR_PURCHASE:"Parts not in stock — for purchase",ARRIVED:"Purchased parts arrived",PARTS:"Parts needed entered",ADDPARTS:"Additional parts requested",NOPARTS:"No parts needed — repair started",ISSUE:"Parts issued",PARTIAL:"Partial issuance saved",COMPLETE:"Job marked completed",CONFIRM:"Job done confirmed",REOPEN:"Reopened by requester",PHOTO:"Photo uploaded",NOTE:"Remark added"};
 
@@ -562,7 +563,9 @@ document.addEventListener("click",e=>{
   const r=e.target.closest("[data-insrm]");if(r){e.preventDefault();const h=document.getElementById("jInsp");if(h){h.value=splitNames(h.value).filter(x=>x!==r.dataset.insrm).join(" / ");drawChips()}}
 });
 document.addEventListener("keydown",e=>{if(e.target.id==="jInspAdd"&&e.key==="Enter"){e.preventDefault();inspFlush()}});
-const rateOf=n=>Number((S.settings.rates||{})[n])||0;
+const rateKey=n=>String(n||"").toLowerCase().replace(/[.,]/g," ").replace(/\s+/g," ").trim();
+const rateOf=n=>{const R=S.settings.rates||{};if(R[n]!=null&&R[n]!=="")return Number(R[n])||0;const k=rateKey(n);if(!k)return 0;for(const x in R)if(rateKey(x)===k)return Number(R[x])||0;return 0};
+const rowRate=r=>Number(r.rate)||rateOf(r.name);
 const peso=v=>"₱"+Number(v||0).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
 const hrsFmt=v=>Number(v||0).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
 function persRows(j){
@@ -575,7 +578,7 @@ function personnelCard(j){
   if(!edit&&!(j.personnel&&j.personnel.length))return"";
   if(me.role==="REQ")return"";
   const R=edit?persRows(j):j.personnel;
-  const rt=r=>edit?rateOf(r.name):Number(r.rate||0);
+  const rt=r=>edit?rateOf(r.name):rowRate(r);
   const tH=R.reduce((a,r)=>a+(Number(r.hours)||0),0),tC=R.reduce((a,r)=>a+(Number(r.hours)||0)*rt(r),0);
   const miss=R.filter(r=>r.name&&!rt(r)).map(r=>r.name);
   return `<div class="card" style="margin-top:12px"><h2 class="h2" style="margin-top:0">Personnel who performed the work</h2>
@@ -1012,7 +1015,7 @@ function runReport(){
   <div class="card" style="margin-top:16px"><b>All activities (${ev.length})</b><div class="scroll" style="margin-top:8px"><table class="stack"><thead><tr><th>Date &amp; time</th><th>Activity</th><th>Unit</th><th>BU</th><th>JO no.</th><th>By</th><th>Remarks</th></tr></thead><tbody>${ev.slice().reverse().map(l=>`<tr><td class="sm">${fmtDT(l.at)}</td><td>${esc(ACTION_LABEL[l.action]||l.action)}</td><td><a href="#" data-open="${esc(l.j.id)}">${esc(l.j.equipment)}</a></td><td>${esc(l.j.bu)}</td><td>${esc(l.j.joNo||"")}</td><td>${esc(l.by)}</td><td class="sm">${esc(l.note||"")}</td></tr>`).join("")||'<tr><td colspan="7" class="mut">No activity in this period.</td></tr>'}</tbody></table></div></div>`;
 }
 const jHrs=j=>j.laborHours!=null?Number(j.laborHours):(j.personnel||[]).reduce((a,r)=>a+(Number(r.hours)||0),0);
-const jCost=j=>j.laborCost!=null?Number(j.laborCost):(j.personnel||[]).reduce((a,r)=>a+(Number(r.hours)||0)*(r.rate!=null?Number(r.rate):rateOf(r.name)),0);
+const jCost=j=>{if(Number(j.laborCost)>0)return Number(j.laborCost);const P=j.personnel||[];return P.length?P.reduce((a,r)=>a+(Number(r.hours)||0)*rowRate(r),0):Number(j.laborCost)||0};
 const mdy=t=>{const d=new Date(t);return`${pad(d.getMonth()+1)}/${pad(d.getDate())}/${d.getFullYear()}`};
 function niceMax(v){if(!(v>0))return 1;const raw=v/5,m=Math.pow(10,Math.floor(Math.log10(raw)));const st=[1,2,2.5,5,10].map(x=>x*m).find(x=>x>=raw);return st*5}
 function svgChart(pts,kind,fmtY){
@@ -1096,7 +1099,8 @@ function ratesCard(){
   return `<div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 class="h2" style="margin:0">Mechanic rates (₱ per hour)</h2><button class="btn p" data-act="saveRates">Save rates</button></div>
   <p class="sm mut">Used for the labor cost in Summaries. Each Job Order keeps the rate in force when it was marked completed, so a later change does not alter past Job Orders.</p>
   <div class="scroll" style="max-height:420px"><table><thead><tr><th>Personnel</th><th class="num">Rate per hour (₱)</th></tr></thead><tbody>${names.map(n=>`<tr><td>${esc(n)}</td><td class="num"><input data-rate="${esc(n)}" type="number" min="0" step="0.01" value="${esc(R[n]??"")}" style="width:140px"></td></tr>`).join("")}</tbody></table></div>
-  <div class="row" style="margin-top:8px;gap:8px"><input id="nrName" placeholder="Add another name" style="flex:1 1 200px;width:auto"><input id="nrRate" type="number" min="0" step="0.01" placeholder="Rate" style="width:120px"></div></div>`;
+  <div class="row" style="margin-top:8px;gap:8px"><input id="nrName" placeholder="Add another name" style="flex:1 1 200px;width:auto"><input id="nrRate" type="number" min="0" step="0.01" placeholder="Rate" style="width:120px"></div>
+  <div class="row" style="margin-top:12px;gap:8px;align-items:center"><span class="sm"><b>Fill from payroll rate list</b> (daily rate + allowance ÷ 8 hours):</span><button class="btn" data-act="loadRates" data-arg="base">Hourly rate</button><button class="btn" data-act="loadRates" data-arg="add20">Hourly rate + 20%</button></div></div>`;
 }
 function vSettings(){
   const bus=S.settings.bus||[];
@@ -1135,6 +1139,11 @@ async function settingsAct(a,arg){
   if(a==="saveUser"){const old=S.users.find(x=>x.id===arg);const p=val("uP");if(!val("uN"))return toast("Name is required.");if(!old&&p.length<4)return toast("Password must be at least 4 characters.");if(p&&p.length<4)return toast("Password must be at least 4 characters.");const u={...(old||{id:uid()}),name:val("uN"),role:val("uR"),bu:val("uB")||(val("uR")==="REQ"?"":"PEMR")};if(u.role==="REQ"&&!u.bu)return toast("Requesters need a business unit.");if(p)u.pin=await hash(p);await Store.saveUser(u);if(u.role==="REQ"&&!(S.settings.bus||[]).includes(u.bu)){S.settings.bus=[...(S.settings.bus||[]),u.bu];await Store.saveSettings()}closeModal();toast("User saved.");return render()}
   if(a==="delUser"){modal(`<h3>Remove this user?</h3><p>Their past log entries stay.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Cancel</button><button class="btn d" data-act="delUserOk" data-arg="${esc(arg)}">Remove</button></div>`);return}
   if(a==="delUserOk"){await Store.delUser(arg);closeModal();return render()}
+  if(a==="loadRates"){const lab=arg==="add20"?"hourly rate + 20%":"hourly rate";
+    return modal(`<h3>Fill mechanic rates</h3><p>Put the <b>${lab}</b> from the payroll list for ${Object.keys(PAY_HOURLY).length} personnel? Rates already typed for these names will be replaced. Other names are kept.</p><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="close">Cancel</button><button class="btn p" data-act="loadRatesOk" data-arg="${arg==="add20"?"add20":"base"}">Fill rates</button></div>`)}
+  if(a==="loadRatesOk"){const f=arg==="add20"?1.2:1,lab=arg==="add20"?"hourly rate + 20%":"hourly rate";const R={...(S.settings.rates||{})};
+    for(const n in PAY_HOURLY){for(const x in R)if(x!==n&&rateKey(x)===rateKey(n))delete R[x];R[n]=Math.round(PAY_HOURLY[n]*f*100)/100}
+    S.settings.rates=R;await Store.saveSettings();closeModal();toast("Mechanic rates filled ("+lab+").");return render()}
   if(a==="saveRates"){const R={};document.querySelectorAll("[data-rate]").forEach(i=>{if(i.value!=="")R[i.dataset.rate]=Number(i.value)});const nn=val("nrName");if(nn)R[nn]=Number(val("nrRate")||0);S.settings.rates=R;await Store.saveSettings();toast("Mechanic rates saved.");return render()}
   if(a==="saveSet"){S.settings.joPrefix=(val("sPre")||"BBB").toUpperCase();S.settings.nextJO=Number(val("sNext"))||S.settings.nextJO;S.settings.joPrefixBBC=(val("sPreC")||"BBC").toUpperCase();S.settings.nextJOBBC=Number(val("sNextC"))||S.settings.nextJOBBC||JO_BBC_START;await Store.saveSettings();toast("Settings saved.");return render()}
   if(a==="addBU"){const fixed=arg||"";modal(`<h3>${fixed?"Add requester to "+esc(fixed):"Add business unit"}</h3>${fixed?"":`<label>Business unit name</label><input id="bN" placeholder="e.g. GWS, CPS, Feedmix">`}<label>Requester name</label><input id="bR" placeholder="e.g. GWS Requester or the person's name"><label>Requester password</label><input id="bP" type="password" autocomplete="new-password"><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="close">Cancel</button><button class="btn p" data-act="saveBU" data-arg="${esc(fixed)}">Save</button></div>`);return}
@@ -1169,7 +1178,7 @@ async function settingsAct(a,arg){
 document.addEventListener("change",e=>{if(e.target.id==="restore"&&e.target.files[0]){if(!me||me.role!=="MGR")return toast("Only the Maintenance Manager can restore backups.");const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d.users||!d.jobs)throw 0;await Store.replaceAll(d);toast("Backup restored.");render()}catch(x){toast("Not a valid backup file.")}};r.readAsText(e.target.files[0])}});
 
 /* ===================== VERSION CHECK ===================== */
-const APP_VER="2026.12.18-3";
+const APP_VER="2026.12.28-1";
 async function checkVersion(){
   if(location.protocol==="file:")return;
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const APP_VER="([^"]+)"/);
@@ -1530,17 +1539,17 @@ function soaData(){
     const P=(j.personnel||[]).filter(p=>p.name);
     const hrs=P.map(p=>Number(p.hours)||0);
     const time=!P.length?(j.laborHours!=null?hrsFmt(j.laborHours):""):(hrs.every(x=>x===hrs[0])?hrsFmt(hrs[0]):hrs.map(hrsFmt).join(" / "));
-    const rates=P.map(p=>p.rate!=null?Number(p.rate):rateOf(p.name));
+    const rates=P.map(rowRate);const rateTxt=!rates.some(x=>x)?"":(rates.every(x=>x===rates[0])?peso(rates[0]):rates.map(x=>x?peso(x):"—").join(" / "));
     return{j,unit:j.equipment||"",date:mdy(j.joDate),ref:j.joNo||"",part:(j.detailsOfWork||j.initialDiagnosis||"").trim(),
-      mech:P.map(p=>p.name).join(" / "),time,rate:rates.reduce((a,b)=>a+b,0),amt:jCost(j),hrs:jHrs(j),bu:j.projectName?`${j.bu||""}${j.bu?" – ":""}${j.projectName}`:(j.bu||"")};
+      mech:P.map(p=>p.name).join(" / "),time,rate:rates.reduce((a,b)=>a+b,0),rateTxt,amt:jCost(j),hrs:jHrs(j),bu:j.projectName?`${j.bu||""}${j.bu?" – ":""}${j.projectName}`:(j.bu||"")};
   });
   return{R,bu,rows,total:rows.reduce((a,r)=>a+r.amt,0),hrs:rows.reduce((a,r)=>a+r.hrs,0)};
 }
 function soaTable(D){
   let prev=null;
   const body=D.rows.map(r=>{const u=r.unit===prev?"":esc(r.unit);prev=r.unit;
-    return `<tr><td>${u}</td><td style="white-space:nowrap">${r.date}</td><td style="white-space:nowrap">${esc(r.ref)}</td><td class="pre">${esc(r.part)}</td><td>${esc(r.mech)}</td><td style="text-align:center">${r.time}</td><td style="text-align:right">${r.rate?peso(r.rate):""}</td><td style="text-align:right">${peso(r.amt)}</td><td>${esc(r.bu)}</td></tr>`}).join("");
-  return `<table class="soaT"><thead><tr><th>UNIT</th><th>DATE</th><th>REFERENCE</th><th>JOB ORDER<br>(PARTICULAR/S)</th><th>MECHANIC</th><th>TIME</th><th>LABOR COST</th><th>AMOUNT (PHP)</th><th>BU</th></tr></thead>
+    return `<tr><td>${u}</td><td style="white-space:nowrap">${r.date}</td><td style="white-space:nowrap">${esc(r.ref)}</td><td class="pre">${esc(r.part)}</td><td>${esc(r.mech)}</td><td style="text-align:center">${r.time}</td><td style="text-align:right">${r.rateTxt}</td><td style="text-align:right">${peso(r.amt)}</td><td>${esc(r.bu)}</td></tr>`}).join("");
+  return `<table class="soaT"><thead><tr><th>UNIT</th><th>DATE</th><th>REFERENCE</th><th>JOB ORDER<br>(PARTICULAR/S)</th><th>MECHANIC</th><th>TIME</th><th>RATE / HR</th><th>AMOUNT (PHP)</th><th>BU</th></tr></thead>
   <tbody>${body||`<tr><td colspan="9" style="text-align:center;padding:14px">No Job Orders in this period.</td></tr>`}</tbody>
   <tfoot><tr><td colspan="5"><b>TOTAL</b> &nbsp;<span style="font-weight:400">${D.rows.length} Job Order${D.rows.length===1?"":"s"}</span></td><td style="text-align:center"><b>${hrsFmt(D.hrs)}</b></td><td></td><td style="text-align:right"><b>${peso(D.total)}</b></td><td></td></tr></tfoot></table>`;
 }
@@ -1559,7 +1568,7 @@ function soaPaper(D,h){
 }
 function runSOA(){const o=$("#sOut");if(!o)return;const D=soaData();lastSOA=D;o.innerHTML=soaPaper(D,soaSaveHdr())}
 function soaCSV(){const D=lastSOA||soaData();const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
-  return ["UNIT,DATE,REFERENCE,JOB ORDER (PARTICULAR/S),MECHANIC,TIME,LABOR COST,AMOUNT (PHP),BU",...D.rows.map(r=>[r.unit,r.date,r.ref,r.part,r.mech,r.time,r.rate.toFixed(2),r.amt.toFixed(2),r.bu].map(q).join(",")),["TOTAL","","",`${D.rows.length} JOs`,"",hrsFmt(D.hrs),"",D.total.toFixed(2),""].map(q).join(",")].join("\r\n")}
+  return ["UNIT,DATE,REFERENCE,JOB ORDER (PARTICULAR/S),MECHANIC,TIME,RATE / HR,AMOUNT (PHP),BU",...D.rows.map(r=>[r.unit,r.date,r.ref,r.part,r.mech,r.time,r.rateTxt.replace(/₱/g,""),r.amt.toFixed(2),r.bu].map(q).join(",")),["TOTAL","","",`${D.rows.length} JOs`,"",hrsFmt(D.hrs),"",D.total.toFixed(2),""].map(q).join(",")].join("\r\n")}
 document.addEventListener("input",e=>{if(view==="soa"&&e.target.closest("[data-soa]"))runSOA()});
 document.addEventListener("change",e=>{if(view!=="soa")return;const t=e.target;if(t.id==="sType"){$("#sTo").style.display=t.value==="custom"?"":"none"}
   if(t.id==="sSt"){const h=soaHdr();h.status=t.value;try{localStorage.setItem(SOA_KEY,JSON.stringify(h))}catch(x){}}
