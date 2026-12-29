@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -763,7 +763,7 @@ function addLog(j,action,to,note=""){j.log.push({at:Date.now(),by:me.name,byId:m
 /* ===================== ROLE PERMISSIONS ===================== */
 /* Each action belongs to one role only, and only at its own step of the flow. */
 const MGR_CANCEL_ST=["REQUESTED","JO_CREATED","RETURNED","APPROVED","FOR_ISSUANCE","WAITING_PARTS","IN_REPAIR"];
-const PERM={saveTrace:["SPEC","MGR"],uhBack:["MGR"],uhEdit:["MGR"],uhSave:["MGR"],uhInfo:["MGR"],uhInfoSave:["MGR"],uhCsv:["MGR"],uhPrint:["MGR"],uhJpg:["MGR"],uhImp:["MGR"],uhMur:["MGR"],uhMurUp:["MGR"],uhMurCsv:["MGR"],uhMurCsv2:["MGR"],cancelJO:["MGR"],cancelJOOk:["MGR"],submitReq:["REQ"],saveReq:["REQ"],cancelReq:["REQ"],cancelReqOk:["REQ"],retParts:["MGR"],sendRet:["MGR"],closeRet:["MGR"],voidRet:["MGR"],rcvRet:["WH"],confirm:["REQ"],reopen:["REQ"],
+const PERM={saveTrace:["SPEC","MGR"],uhBack:["MGR","SPEC"],uhEdit:["MGR","SPEC"],uhSave:["MGR","SPEC"],uhInfo:["MGR","SPEC"],uhInfoSave:["MGR","SPEC"],uhCsv:["MGR","SPEC"],uhPrint:["MGR","SPEC"],uhJpg:["MGR","SPEC"],uhImp:["MGR","SPEC"],uhMur:["MGR","SPEC"],uhMurUp:["MGR","SPEC"],uhMurCsv:["MGR","SPEC"],uhMurCsv2:["MGR","SPEC"],cancelJO:["MGR"],cancelJOOk:["MGR"],submitReq:["REQ"],saveReq:["REQ"],cancelReq:["REQ"],cancelReqOk:["REQ"],retParts:["MGR"],sendRet:["MGR"],closeRet:["MGR"],voidRet:["MGR"],rcvRet:["WH"],confirm:["REQ"],reopen:["REQ"],
   createJO:["SPEC"],addJO:["SPEC"],editSecs:["SPEC"],saveSecs:["SPEC"],reqParts:["MGR"],addNew:["MGR"],rmNew:["MGR"],sendAddl:["MGR"],cancelAddl:["MGR"],submitParts:["MGR"],noParts:["MGR"],addPart:["MGR"],rmPart:["MGR"],complete:["MGR"],
   approve:["MGR"],returnJO:["MGR"],issue:["WH"],partial:["WH"],forPurchase:["WH"],saveArrival:["WH"],
   editUser:["MGR"],saveUser:["MGR"],delUser:["MGR"],delUserOk:["MGR"],saveSet:["MGR"],saveRates:["MGR"],backup:["MGR"],resetAll:["MGR"],resetOk:["MGR"],clearSample:["MGR"],clearOk:["MGR"],
@@ -1184,7 +1184,7 @@ async function settingsAct(a,arg){
 document.addEventListener("change",e=>{if(e.target.id==="restore"&&e.target.files[0]){if(!me||me.role!=="MGR")return toast("Only the Maintenance Manager can restore backups.");const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d.users||!d.jobs)throw 0;await Store.replaceAll(d);toast("Backup restored.");render()}catch(x){toast("Not a valid backup file.")}};r.readAsText(e.target.files[0])}});
 
 /* ===================== VERSION CHECK ===================== */
-const APP_VER="2026.12.29-3";
+const APP_VER="2026.12.29-4";
 async function checkVersion(){
   if(location.protocol==="file:")return;
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const APP_VER="([^"]+)"/);
@@ -1421,7 +1421,7 @@ function uhInfo(u){const L=u.leg||{},I=u.info||{},c=legClean;
   return{plate:I.plate||c(L.plate),model:I.model||[c(L.brand),c(L.year)].filter(Boolean).join(" "),purchased:I.purchased||c(L.acq),cost:I.cost||c(L.cost),testBy:I.testBy||"",testRes:I.testRes||"",other:I.other||""}}
 function uhMaster(u){const L=u.leg;if(!L)return[];const c=legClean;
   return[["Company",CO_L[L.co]||(L.src==="DRIVE"?"Drive history file (not found in the masterlists)":L.co)],["Category",c(L.cat)],["Owner",c(L.owner)],["Location",c(L.loc)],["Engine no.",c(L.eng)],["Chassis no.",c(L.chs)],["Capacity",c(L.cap)],["Color",c(L.color)],["Supplier",c(L.sup)],["Status",c(L.status)],["LTO / Condition",[c(L.lto),c(L.cond)].filter(Boolean).join(" · ")],["Drive file",(L.files||[]).join(", ")]].filter(x=>x[1])}
-const canUH=()=>me&&me.role==="MGR";
+const canUH=()=>!!me&&(me.role==="MGR"||me.role==="SPEC");
 const uhNorm=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]/g,"");
 const uhDate=j=>j.dateCompleted||j.dateStarted||j.joDate||j.dateRequested||0;
 const uhDone=j=>!!j.dateCompleted||["COMPLETED","CLOSED"].includes(j.status);
@@ -1560,7 +1560,7 @@ function vUH(){
    <p class="sm mut" style="margin:8px 0 0">${u.leg?`Includes ${u.nLeg} record${u.nLeg===1?"":"s"} from the Drive history file (shaded rows, marked <b>DRIVE</b>). `:""}Click ✎ on a system repair to record its odometer / hour meter reading, repair location or other expenses. Click a JO number to open the Job Order.</p></div>
    <div style="margin-top:12px">${uhPaper(u,false)}</div>`}
   const st=LEG.st==="ok"?(LEG.units.length?`Drive records: <b>${LEG.units.length}</b> units imported ${esc(fmtD(LEG.at))}${LEG.gen?` (file of ${esc(LEG.gen)})`:""}.`:"No Drive records imported yet — click <b>Import Drive records</b> and choose the PEMR_Unit_History_Import.json file."):LEG.st==="err"?"Drive records could not be loaded. Reload the page to try again.":"Loading Drive records…";
-  return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h1 class="h2" style="margin:0">Unit History — Corrective Maintenance record (F-MT-2.1)</h1><div class="row" style="gap:8px;align-items:center"><span class="sm mut">Manager only</span><button class="btn" data-act="uhMur">Warehouse prices (MUR)</button><button class="btn" data-act="uhImp">Import Drive records</button><input type="file" id="uhFile" accept=".json,application/json" style="display:none"></div></div>
+  return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h1 class="h2" style="margin:0">Unit History — Corrective Maintenance record (F-MT-2.1)</h1><div class="row" style="gap:8px;align-items:center"><span class="sm mut">Manager &amp; Specialist</span><button class="btn" data-act="uhMur">Warehouse prices (MUR)</button><button class="btn" data-act="uhImp">Import Drive records</button><input type="file" id="uhFile" accept=".json,application/json" style="display:none"></div></div>
    <p class="sm mut" style="margin:6px 0 0">${st}</p>
    <input id="uhQ" value="${esc(UH.q)}" placeholder="Search unit name, unit ID / plate no., company, location, JO no. or part…" style="margin-top:10px;font-size:16px" autocomplete="off">
    <div class="uhChips">${[["","All units"],["BBC","Big Ben Construction"],["BBB","Big Ben Builders"],["DRIVE","Not in masterlist"]].map(([k,l])=>`<button data-uhco="${k}" class="${UH.co===k?"on":""}">${l}</button>`).join("")}<button data-uhrep="1" class="${UH.rep?"on":""}">With repair records only</button></div>
@@ -1646,7 +1646,7 @@ function traceCard(j){
    <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn p" data-act="saveTrace">Save details</button></div></div>`;
 }
 async function uhAct(a,arg){
-  if(!canUH())return toast("Only the Maintenance Manager can open the Unit History.");
+  if(!canUH())return toast("Only the Maintenance Manager and Specialist can open the Unit History.");
   const u=UH.key&&uhUnits().find(x=>x.key===UH.key);
   if(a==="uhBack"){UH.key=null;return render()}
   if(a==="uhImp"){const f=$("#uhFile");if(f){f.value="";f.click()}return}
@@ -1808,7 +1808,7 @@ function cancelReqModal(j){
   <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-act="close">Keep request</button><button class="btn d" data-act="cancelReqOk">Cancel request</button></div>`);
 }
 
-/* ===================== STATEMENT OF ACCOUNT (Manager only) ===================== */
+/* ===================== STATEMENT OF ACCOUNT (Manager & Specialist) ===================== */
 const SOA_KEY="emr_cm_soa_hdr";
 const SOA_DEF={client:"",site:"",address:"",equip:"All",ref:"COPY of Summary List of Job Order",no:"",
   coName:"MOTORPOOL",coAddr:"No.5 Dampol 1st, Pulilan 3005 Bulacan Philippines",coTel:"",status:"done"};
