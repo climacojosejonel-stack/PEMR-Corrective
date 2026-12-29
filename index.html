@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -763,7 +763,7 @@ function addLog(j,action,to,note=""){j.log.push({at:Date.now(),by:me.name,byId:m
 /* ===================== ROLE PERMISSIONS ===================== */
 /* Each action belongs to one role only, and only at its own step of the flow. */
 const MGR_CANCEL_ST=["REQUESTED","JO_CREATED","RETURNED","APPROVED","FOR_ISSUANCE","WAITING_PARTS","IN_REPAIR"];
-const PERM={saveTrace:["SPEC","MGR"],uhBack:["MGR"],uhEdit:["MGR"],uhSave:["MGR"],uhInfo:["MGR"],uhInfoSave:["MGR"],uhCsv:["MGR"],uhPrint:["MGR"],uhJpg:["MGR"],uhImp:["MGR"],cancelJO:["MGR"],cancelJOOk:["MGR"],submitReq:["REQ"],saveReq:["REQ"],cancelReq:["REQ"],cancelReqOk:["REQ"],retParts:["MGR"],sendRet:["MGR"],closeRet:["MGR"],voidRet:["MGR"],rcvRet:["WH"],confirm:["REQ"],reopen:["REQ"],
+const PERM={saveTrace:["SPEC","MGR"],uhBack:["MGR"],uhEdit:["MGR"],uhSave:["MGR"],uhInfo:["MGR"],uhInfoSave:["MGR"],uhCsv:["MGR"],uhPrint:["MGR"],uhJpg:["MGR"],uhImp:["MGR"],uhMur:["MGR"],uhMurUp:["MGR"],uhMurCsv:["MGR"],uhMurCsv2:["MGR"],cancelJO:["MGR"],cancelJOOk:["MGR"],submitReq:["REQ"],saveReq:["REQ"],cancelReq:["REQ"],cancelReqOk:["REQ"],retParts:["MGR"],sendRet:["MGR"],closeRet:["MGR"],voidRet:["MGR"],rcvRet:["WH"],confirm:["REQ"],reopen:["REQ"],
   createJO:["SPEC"],addJO:["SPEC"],editSecs:["SPEC"],saveSecs:["SPEC"],reqParts:["MGR"],addNew:["MGR"],rmNew:["MGR"],sendAddl:["MGR"],cancelAddl:["MGR"],submitParts:["MGR"],noParts:["MGR"],addPart:["MGR"],rmPart:["MGR"],complete:["MGR"],
   approve:["MGR"],returnJO:["MGR"],issue:["WH"],partial:["WH"],forPurchase:["WH"],saveArrival:["WH"],
   editUser:["MGR"],saveUser:["MGR"],delUser:["MGR"],delUserOk:["MGR"],saveSet:["MGR"],saveRates:["MGR"],backup:["MGR"],resetAll:["MGR"],resetOk:["MGR"],clearSample:["MGR"],clearOk:["MGR"],
@@ -1184,7 +1184,7 @@ async function settingsAct(a,arg){
 document.addEventListener("change",e=>{if(e.target.id==="restore"&&e.target.files[0]){if(!me||me.role!=="MGR")return toast("Only the Maintenance Manager can restore backups.");const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d.users||!d.jobs)throw 0;await Store.replaceAll(d);toast("Backup restored.");render()}catch(x){toast("Not a valid backup file.")}};r.readAsText(e.target.files[0])}});
 
 /* ===================== VERSION CHECK ===================== */
-const APP_VER="2026.12.29-2";
+const APP_VER="2026.12.29-3";
 async function checkVersion(){
   if(location.protocol==="file:")return;
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const APP_VER="([^"]+)"/);
@@ -1310,7 +1310,7 @@ let IQ={...iqDef(),bu:"",q:""};
 const canIQ=()=>!!me&&me.role==="WH";
 function iqRows(){
   return allWS().flatMap(w=>(w.lines||[]).map((l,i)=>({at:w.at,ws:w.wsNo,wsId:w.id,rs:w.rsNo||"",jo:w.j.joNo||"",jobId:w.j.id,equip:w.j.equipment||"",plate:w.plateNo||w.j.equipmentId||"",bu:w.j.bu||"",
-    qty:Number(l.qty)||0,um:l.um||"",desc:l.desc||"",rcv:w.receivedBy||"",del:w.deliveredBy||"",rel:w.releasedBy||"",appr:w.approvedBy||"",rem:w.remarks||"",cx:w.j.status==="CANCELLED"})));
+    qty:Number(l.qty)||0,um:l.um||"",desc:l.desc||"",price:l.price??null,amt:l.price!=null?prAmt(l.qty,l.price):null,rcv:w.receivedBy||"",del:w.deliveredBy||"",rel:w.releasedBy||"",appr:w.approvedBy||"",rem:w.remarks||"",cx:w.j.status==="CANCELLED"})));
 }
 function iqFilter(){
   const a=fromDateInput(IQ.from||iqDef().from),b=fromDateInput(IQ.to||toDateInput())+864e5,q=IQ.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -1341,13 +1341,13 @@ function iqPaper(forPrint){
     return L.length?L.map(o=>`<div class="iqBar"><div class="iqBl" title="${esc(o.k)}">${esc(o.k)}</div><div class="iqBt"><div style="width:${o.n/mx*100}%"></div></div><div class="iqBn">${o.n}×${lab?` · ${Object.entries(o.q).map(([u,q])=>`${qn(q)} ${esc(u)}`).join(", ")}`:""}</div></div>`).join(""):`<p class="mut sm">Nothing issued in this period.</p>`};
   const lab=`${new Date(a).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})} – ${new Date(b-1).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})}${IQ.bu?" · "+IQ.bu:""}${IQ.q?` · “${IQ.q}”`:""}`;
   return `<div class="${forPrint?"paper ":"card "}iqP"><div class="ph"><img src="${LOGO}" alt=""><div class="tt">ISSUED PARTS SUMMARY<span class="cd">From Withdrawal Slips (F-IM-2.1a) · ${esc(lab)}</span></div></div>
-  <div class="kpis">${[["Withdrawal slips",uniq("ws")],["Items issued",R.length],["Job Orders served",uniq("jo")],["Equipment served",uniq("equip")],["Returns received",RT.length]].map(([l,v])=>`<div class="kc"><div class="l">${l}</div><div class="v">${v}</div></div>`).join("")}</div>
+  <div class="kpis">${[["Withdrawal slips",uniq("ws")],["Items issued",R.length],["Job Orders served",uniq("jo")],["Equipment served",uniq("equip")],["Returns received",RT.length],["Parts cost (priced)",peso(R.reduce((a,r)=>a+(r.amt||0),0))]].map(([l,v])=>`<div class="kc"><div class="l">${l}</div><div class="v">${v}</div></div>`).join("")}</div>
   <div class="grid2">${perDay?`<div class="card chart"><b>Items issued per day</b>${svgChart(perDay,"bar",v=>String(Math.round(v)))}</div>`:""}
    <div class="card"><b>Most issued parts</b> <span class="sm mut">(times issued · total quantity)</span><div style="margin-top:8px">${top(r=>r.desc,true)}</div></div>
    <div class="card"><b>Equipment with most items issued</b><div style="margin-top:8px">${top(r=>r.equip,false)}</div></div></div>
   <h3 class="secth">All parts issued <span class="sm mut" style="font-weight:400">— ${R.length} item(s), newest first</span></h3>
-  <div class="scroll"><table class="iqT"><thead><tr><th>Date issued</th><th>Time released</th><th>WS No.</th><th>JO No.</th><th>Equipment</th><th>Plate No.</th><th>BU</th><th class="num">Qty</th><th>Unit</th><th>Particulars</th><th>Received by</th><th>Delivered by</th><th>Released by</th><th>Ref RS No.</th><th>Remarks</th><th class="noPrint"></th></tr></thead><tbody>
-  ${R.map(r=>{const d=new Date(r.at);return `<tr${r.cx?' class="iqCx" title="Job Order was cancelled"':""}><td style="white-space:nowrap">${mdy(r.at)}</td><td>${pad(d.getHours())}:${pad(d.getMinutes())}</td><td style="white-space:nowrap"><b>${esc(r.ws)}</b></td><td style="white-space:nowrap"><a href="#" data-open="${esc(r.jobId)}">${esc(r.jo)}</a>${r.cx?' <span class="sm">(cancelled)</span>':""}</td><td>${esc(r.equip)}</td><td>${esc(r.plate)}</td><td>${esc(r.bu)}</td><td class="num"><b>${qn(r.qty)}</b></td><td>${esc(r.um)}</td><td>${esc(r.desc)}</td><td>${esc(r.rcv)}</td><td>${esc(r.del)}</td><td>${esc(r.rel)}</td><td>${esc(r.rs)}</td><td class="sm">${esc(r.rem)}</td><td class="noPrint"><button class="btn sm" data-act="printWS" data-arg="${esc(r.wsId)}" title="Reprint ${esc(r.ws)}">🖨</button></td></tr>`}).join("")||'<tr><td colspan="16" class="mut" style="text-align:center;padding:14px">No parts issued in this period.</td></tr>'}
+  <div class="scroll"><table class="iqT"><thead><tr><th>Date issued</th><th>Time released</th><th>WS No.</th><th>JO No.</th><th>Equipment</th><th>Plate No.</th><th>BU</th><th class="num">Qty</th><th>Unit</th><th>Particulars</th><th class="num">Unit cost</th><th class="num">Amount</th><th>Received by</th><th>Delivered by</th><th>Released by</th><th>Ref RS No.</th><th>Remarks</th><th class="noPrint"></th></tr></thead><tbody>
+  ${R.map(r=>{const d=new Date(r.at);return `<tr${r.cx?' class="iqCx" title="Job Order was cancelled"':""}><td style="white-space:nowrap">${mdy(r.at)}</td><td>${pad(d.getHours())}:${pad(d.getMinutes())}</td><td style="white-space:nowrap"><b>${esc(r.ws)}</b></td><td style="white-space:nowrap"><a href="#" data-open="${esc(r.jobId)}">${esc(r.jo)}</a>${r.cx?' <span class="sm">(cancelled)</span>':""}</td><td>${esc(r.equip)}</td><td>${esc(r.plate)}</td><td>${esc(r.bu)}</td><td class="num"><b>${qn(r.qty)}</b></td><td>${esc(r.um)}</td><td>${esc(r.desc)}</td><td class="num">${r.price!=null?peso(r.price):""}</td><td class="num">${r.amt!=null?peso(r.amt):""}</td><td>${esc(r.rcv)}</td><td>${esc(r.del)}</td><td>${esc(r.rel)}</td><td>${esc(r.rs)}</td><td class="sm">${esc(r.rem)}</td><td class="noPrint"><button class="btn sm" data-act="printWS" data-arg="${esc(r.wsId)}" title="Reprint ${esc(r.ws)}">🖨</button></td></tr>`}).join("")||'<tr><td colspan="16" class="mut" style="text-align:center;padding:14px">No parts issued in this period.</td></tr>'}
   </tbody></table></div>
   ${RT.length?`<h3 class="secth">Excess parts returned to the warehouse <span class="sm mut" style="font-weight:400">— ${RT.length} item(s)</span></h3>
   <div class="scroll"><table class="iqT"><thead><tr><th>Date received</th><th>Return no.</th><th>JO No.</th><th>Equipment</th><th class="num">Qty</th><th>Unit</th><th>Particulars</th><th>Reason</th><th>Returned by</th><th>Received by</th></tr></thead><tbody>
@@ -1357,8 +1357,8 @@ function iqPaper(forPrint){
 let iqLast="";
 function runIQ(){const o=$("#iqOut");if(!o)return;o.innerHTML=iqPaper(false)}
 function iqCSV(){const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
-  return [["Date issued","Time released","WS No.","JO No.","Equipment","Plate No.","Business unit","Qty","Unit","Particulars","Received by","Delivered by","Released by","Approved by","Ref RS No.","Remarks","JO cancelled"].map(q).join(","),
-    ...iqFilter().map(r=>{const d=new Date(r.at);return[toDateInput(r.at),`${pad(d.getHours())}:${pad(d.getMinutes())}`,r.ws,r.jo,r.equip,r.plate,r.bu,r.qty,r.um,r.desc,r.rcv,r.del,r.rel,r.appr,r.rs,r.rem,r.cx?"Yes":""].map(q).join(",")})].join("\r\n")}
+  return [["Date issued","Time released","WS No.","JO No.","Equipment","Plate No.","Business unit","Qty","Unit","Particulars","Unit cost","Amount","Received by","Delivered by","Released by","Approved by","Ref RS No.","Remarks","JO cancelled"].map(q).join(","),
+    ...iqFilter().map(r=>{const d=new Date(r.at);return[toDateInput(r.at),`${pad(d.getHours())}:${pad(d.getMinutes())}`,r.ws,r.jo,r.equip,r.plate,r.bu,r.qty,r.um,r.desc,r.price??"",r.amt??"",r.rcv,r.del,r.rel,r.appr,r.rs,r.rem,r.cx?"Yes":""].map(q).join(",")})].join("\r\n")}
 document.addEventListener("input",e=>{if(view!=="issued")return;if(e.target.id==="iqQ"){IQ.q=e.target.value;runIQ()}});
 document.addEventListener("change",e=>{if(view!=="issued")return;const t=e.target;if(t.id==="iqFrom"){IQ.from=t.value;runIQ()}if(t.id==="iqTo"){IQ.to=t.value;runIQ()}if(t.id==="iqBU"){IQ.bu=t.value;runIQ()}});
 document.addEventListener("click",e=>{const p=e.target.closest&&e.target.closest("[data-iqp]");if(!p||view!=="issued")return;e.preventDefault();const d=new Date(),k=p.dataset.iqp;
@@ -1445,14 +1445,16 @@ function uhUnits(){
 }
 function uhParts(j){
   const R=[];
-  (j.wsList||[]).forEach(w=>(w.lines||[]).forEach(l=>R.push({at:w.at,desc:l.desc||"",qty:Number(l.qty)||0,um:l.um||"",ref:w.wsNo?"WS "+w.wsNo:"",rs:w.rsNo||""})));
-  if(!(j.wsList||[]).length)(j.parts||[]).filter(p=>Number(p.issued)>0).forEach(p=>R.push({at:j.issuedAt||uhDate(j),desc:p.desc||"",qty:Number(p.issued)||0,um:p.unit||"",ref:p.slip||j.issueSlip||"",rs:""}));
-  (j.returns||[]).filter(r=>r.status==="RECEIVED").forEach(r=>r.lines.forEach(l=>R.push({at:r.rcvAt||r.at,desc:"Returned excess: "+(l.desc||""),qty:-(Number(l.qty)||0),um:l.unit||"",ref:r.rtNo||"",rs:""})));
+  (j.wsList||[]).forEach(w=>(w.lines||[]).forEach(l=>R.push({at:w.at,desc:l.desc||"",qty:Number(l.qty)||0,um:l.um||"",ref:w.wsNo?"WS "+w.wsNo:"",rs:w.rsNo||"",price:l.price??null,amt:l.price!=null?prAmt(l.qty,l.price):null})));
+  if(!(j.wsList||[]).length)(j.parts||[]).filter(p=>Number(p.issued)>0).forEach(p=>R.push({at:j.issuedAt||uhDate(j),desc:p.desc||"",qty:Number(p.issued)||0,um:p.unit||"",ref:p.slip||j.issueSlip||"",rs:"",price:p.price??null,amt:p.price!=null?prAmt(p.issued,p.price):null}));
+  const pOf=d=>{const k=uhNorm(d);const L=[...(j.wsList||[]).flatMap(w=>w.lines||[]),...(j.parts||[])].find(x=>x.price!=null&&uhNorm(x.desc)===k);return L?L.price:null};
+  (j.returns||[]).filter(r=>r.status==="RECEIVED").forEach(r=>r.lines.forEach(l=>{const pr=pOf(l.desc);R.push({at:r.rcvAt||r.at,desc:"Returned excess: "+(l.desc||""),qty:-(Number(l.qty)||0),um:l.unit||"",ref:r.rtNo||"",rs:"",price:pr,amt:pr!=null?-prAmt(l.qty,pr):null})}));
   return R.sort((a,b)=>a.at-b.at);
 }
 const uhMan=j=>{const P=(j.personnel||[]).filter(r=>r.name);return P.length?P.map(r=>`${r.name}${Number(r.hours)?` (${hrsFmt(r.hours)} h)`:""}`):(j.inspectedBy?String(j.inspectedBy).split(/\s*\/\s*|\s*;\s*/).filter(Boolean):[])};
 const uhHrs=j=>(j.personnel||[]).reduce((a,r)=>a+(Number(r.hours)||0),0)||Number(j.laborHours)||0;
-const uhExp=j=>{const lab=jCost(j)||0,oth=Number(j.otherExp)||0;return{lab,oth,tot:lab+oth}};
+const prAmt=(q,p)=>Math.round((Number(q)||0)*(Number(p)||0)*100)/100;
+const uhExp=j=>{const lab=jCost(j)||0,oth=Number(j.otherExp)||0,P=uhParts(j),par=P.reduce((a,p)=>a+(p.amt||0),0),unp=P.filter(p=>p.qty>0&&p.amt==null).length;return{lab,oth,par,unp,tot:lab+oth+par}};
 const uhOdo=j=>j.odo!=null&&j.odo!==""?`${Number(j.odo).toLocaleString("en-US")} ${j.odoUnit||"km"}`:"";
 function uhInterval(u,i){
   if(!i)return["First record",""];const j=u.jobs[i],p=u.jobs[i-1];
@@ -1461,6 +1463,80 @@ function uhInterval(u,i){
   if(j.odo!=null&&j.odo!==""&&pp)km=`${(Number(j.odo)-Number(pp.odo)).toLocaleString("en-US")} ${j.odoUnit||"km"} since ${esc(pp.joNo)}`;
   return[`${d} day${d===1?"":"s"} after ${esc(p.joNo)}`,km];
 }
+/* ---------- Warehouse prices: monthly Material Utilization Report (F-IM-1.2b) ---------- */
+const XLSX_SRC=["https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js","https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"];
+async function loadXLSX(){if(window.XLSX)return;let last;for(const u of XLSX_SRC){try{await loadScript(u);if(window.XLSX)return}catch(e){last=e}}throw last||new Error("Excel reader could not load")}
+let MUR={last:null,cat:null};const MUR_LS="pemr_pricelist_v1";
+const murDig=s=>{const m=String(s||"").match(/(\d{3,})/);return m?String(Number(m[1])):""};
+const murNum=v=>{if(typeof v==="number")return v;const n=Number(String(v??"").replace(/[^0-9.\-]/g,""));return String(v??"").trim()!==""&&isFinite(n)?n:NaN};
+const murTok=s=>new Set(String(s||"").toUpperCase().replace(/MAINTENANCE|MATERIALS?|LUBRICANTS?|LUBRICAT/g," ").match(/[A-Z0-9]+/g)?.filter(w=>w.length>=2)||[]);
+function murSim(a,b){const A=murTok(a),B=murTok(b);if(!A.size||!B.size)return 0;let n=0;A.forEach(w=>{if(B.has(w))n++});return 2*n/(A.size+B.size)}
+function murParse(wb){
+  const out=[],seen=new Set();let period="";
+  wb.SheetNames.forEach(sn=>{const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null});
+    let h=-1,C={};
+    for(let i=0;i<rows.length;i++){const r=rows[i]||[];
+      if(!period){const k=r.findIndex(c=>/period covered/i.test(String(c||"")));if(k>=0){const v=r.slice(k+1).find(c=>c!=null&&String(c).trim());if(v)period=v instanceof Date?v.toLocaleDateString("en-US",{month:"long",year:"numeric"}):String(v).trim()}}
+      if(h<0){const U=r.map(c=>String(c??"").trim().toUpperCase().replace(/\.$/,""));if(U.includes("CODE")&&U.some(x=>x.startsWith("DESCRIPTION"))){h=i;U.forEach((x,j)=>{if(x==="CODE"&&C.code==null)C.code=j;if(x.startsWith("DESCRIPTION")&&C.desc==null)C.desc=j;if(x==="U/M")C.um=j;if(x==="QTY")C.qty=j;if(x==="COST")C.cost=j;if(x==="TOTAL COST")C.tot=j;if(x==="DATE")C.date=j;if(x==="TO"||x==="LOCATION")C.loc=j;if(x.startsWith("REMARK"))C.rem=j})}continue}
+      const code=String(r[C.code]??"").trim();if(!/^[A-Z]{2,4}\d{3,}/i.test(code))continue;
+      let rem=C.rem!=null?r[C.rem]:null;if(!/CW/i.test(String(rem||"")))rem=r.slice((C.tot??0)+1).find(c=>/CW\s*-?\s*\d/i.test(String(c||"")));
+      const m=String(rem||"").match(/CW\s*-?\s*(\d{3,})/i);if(!m)continue;
+      const qty=murNum(r[C.qty]),cost=murNum(r[C.cost]);if(!(qty>0)||!(cost>=0))continue;
+      let amt=murNum(r[C.tot]);if(!(amt>0))amt=prAmt(qty,cost);
+      const jo=String(rem).match(/\b(BBB|BBC)\s*-?\s*(\d{3,})/i),dt=r[C.date];
+      const L={cw:String(Number(m[1])),jo:jo?jo[1].toUpperCase()+"|"+Number(jo[2]):"",code,desc:String(r[C.desc]??"").trim(),um:String(r[C.um]??"").trim(),qty,cost,amt,date:dt instanceof Date?dt.getTime():0,loc:String(r[C.loc]??"").trim(),rem:String(rem).trim(),sheet:sn};
+      const key=[L.cw,L.code,L.qty,L.cost,L.desc].join("|");if(seen.has(key))continue;seen.add(key);out.push(L)}});
+  return{period,lines:out};
+}
+function murMatch(lines,label){
+  const byCW={},byJO={};lines.forEach((L,i)=>{L.i=i;(byCW[L.cw]=byCW[L.cw]||[]).push(L);if(L.jo)(byJO[L.jo]=byJO[L.jo]||[]).push(L)});
+  const used=new Set(),changed=new Set();let n=0;
+  const setP=(x,L,j)=>{const was=x.price;x.price=L.cost;x.priceCode=L.code;x.priceSrc=label;x.priceDesc=L.desc;used.add(L.i);n++;if(was!==L.cost)changed.add(j)};
+  const pick=(items,cands,j,qf)=>{const free=()=>cands.filter(L=>!used.has(L.i));
+    items.forEach(x=>{const F=free();if(!F.length)return;const q=Number(x[qf])||0;
+      const sc=F.map(L=>({L,s:murSim(x.desc,L.desc)+(Math.abs(L.qty-q)<1e-9?0.15:0)})).sort((a,b)=>b.s-a.s);
+      if(sc[0].s>=0.45||(items.length===1&&F.length===1))setP(x,sc[0].L,j)})};
+  S.jobs.forEach(j=>{(j.wsList||[]).forEach(w=>{const C=byCW[murDig(w.wsNo)];if(C)pick(w.lines||[],C,j,"qty")});
+    if(!(j.wsList||[]).length){const P=(j.parts||[]).filter(p=>Number(p.issued)>0);const C=[...new Set(P.map(p=>murDig(p.slip||j.issueSlip)).filter(Boolean))].flatMap(d=>byCW[d]||[]);if(C.length)pick(P,C,j,"issued")}});
+  S.jobs.forEach(j=>{const m=String(j.joNo||"").match(/^([A-Z]+)\s*0*(\d+)/);if(!m)return;const C=(byJO[m[1]+"|"+Number(m[2])]||[]).filter(L=>!used.has(L.i));if(!C.length)return;
+    pick((j.wsList||[]).flatMap(w=>w.lines||[]).filter(l=>l.price==null),C,j,"qty")});
+  const sysUnp=[];S.jobs.filter(j=>j.status!=="CANCELLED").forEach(j=>(j.wsList||[]).forEach(w=>(w.lines||[]).forEach(l=>{if(l.price==null&&Number(l.qty)>0)sysUnp.push({ws:w.wsNo,at:w.at,jo:j.joNo||"",equip:j.equipment||"",desc:l.desc,qty:l.qty,um:l.um})})));
+  return{n,changed:[...changed],notIn:lines.filter(L=>!used.has(L.i)),sysUnp};
+}
+async function murCatLoad(){if(MUR.cat)return MUR.cat;let c={};try{if(fb){const d=await fb.collection("cm_settings").doc("pricelist").get();if(d.exists)c=JSON.parse(d.data().data||"{}")}else c=JSON.parse(localStorage.getItem(MUR_LS)||"{}")}catch(e){console.warn(e)}return MUR.cat=c}
+async function murCatSave(lines,label){const c={...(await murCatLoad())};
+  lines.forEach(L=>{const o=c[L.code];if(!o||(L.date||0)>=(o.t||0))c[L.code]={d:L.desc,u:L.um,c:L.cost,t:L.date||Date.now(),p:label}});MUR.cat=c;
+  const data=JSON.stringify(c);try{if(fb)await fb.collection("cm_settings").doc("pricelist").set({kind:"pricelist",at:Date.now(),period:label,data});else localStorage.setItem(MUR_LS,data)}catch(e){console.warn(e);toast("Price list could not be saved: "+(e.message||e))}}
+async function murImport(file){
+  try{await loadXLSX()}catch(e){return toast("The Excel reader could not load. Check the internet connection and try again.")}
+  let wb;try{wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true})}catch(e){return toast("This Excel file could not be read.")}
+  const P=murParse(wb);if(!P.lines.length)return toast("No withdrawal lines (with CW numbers and cost) were found in this file.");
+  const mc={};P.lines.forEach(L=>{if(L.date){const d=new Date(L.date),k=d.toLocaleDateString("en-US",{month:"long",year:"numeric"});mc[k]=(mc[k]||0)+1}});
+  const label=Object.entries(mc).sort((a,b)=>b[1]-a[1])[0]?.[0]||P.period||file.name.replace(/\.xlsx?$/i,"");
+  const R=murMatch(P.lines,label);
+  for(const j of R.changed){addLog(j,"PRICE",null,`Parts prices updated from warehouse MUR (${label})`);await Store.saveJob(j)}
+  await murCatSave(P.lines,label);
+  S.settings.murLast={at:Date.now(),label,file:file.name,lines:P.lines.length,priced:R.n,jobs:R.changed.length,notIn:R.notIn.length,total:Math.round(P.lines.reduce((a,L)=>a+L.amt,0)*100)/100};await Store.saveSettings();
+  MUR.last={...R,label,lines:P.lines};murModal();toast(`Prices applied: ${R.n} part line${R.n===1?"":"s"} in ${R.changed.length} Job Order${R.changed.length===1?"":"s"}.`);
+}
+function murModal(){const L=S.settings.murLast,R=MUR.last;
+  modal(`<h3>Warehouse prices — Material Utilization Report (MUR)</h3>
+   <p class="sm" style="margin-top:0">Upload the warehouse's monthly <b>MUR (F-IM-1.2b)</b> Excel file. Each withdrawal line is matched to the parts in the Corrective system by <b>CW withdrawal slip no.</b>, then by part description (JO number as a fallback). Matched parts get the warehouse unit cost, and it appears in the Unit History expenses. Re-uploading the same or a corrected file only updates the prices.</p>
+   ${L?`<div class="card" style="padding:10px 12px;margin:8px 0"><b>Last upload:</b> ${esc(L.label)} · ${esc(L.file)} · ${esc(fmtDT(L.at))}<br><span class="sm">${L.lines} warehouse lines (${peso(L.total)}) · <b>${L.priced}</b> matched to system parts in ${L.jobs} JO(s) · ${L.notIn} not found in the system</span></div>`:`<p class="sm mut">No MUR uploaded yet.</p>`}
+   ${R?`<div class="row" style="gap:8px;flex-wrap:wrap;margin:6px 0"><button class="btn" data-act="uhMurCsv">Download: lines not found in the system (${R.notIn.length})</button><button class="btn" data-act="uhMurCsv2">Download: system parts still without price (${R.sysUnp.length})</button></div>`:""}
+   <label class="sm" style="font-weight:700;display:block;margin-top:10px">Search the warehouse price list<input id="murQ" placeholder="part name or code…" autocomplete="off"></label><div id="murOut" class="sm" style="max-height:260px;overflow:auto;margin-top:6px"></div>
+   <input type="file" id="murFile" accept=".xlsx,.xls" style="display:none">
+   <div class="row" style="justify-content:flex-end;margin-top:12px;gap:8px"><button class="btn" data-act="close">Close</button><button class="btn p" data-act="uhMurUp">Upload MUR Excel file</button></div>`);
+  murCatLoad().then(murList);
+}
+function murList(){const o=$("#murOut");if(!o)return;const c=MUR.cat||{},q=(val("murQ")||"").toLowerCase().split(/\s+/).filter(Boolean);
+  const E=Object.entries(c).filter(([k,v])=>!q.length||q.every(w=>(k+" "+v.d).toLowerCase().includes(w))).sort((a,b)=>a[1].d.localeCompare(b[1].d));
+  o.innerHTML=E.length?`<table><thead><tr><th>Code</th><th>Description</th><th>U/M</th><th class="num">Unit cost</th><th>From MUR</th></tr></thead><tbody>${E.slice(0,200).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(v.d)}</td><td>${esc(v.u)}</td><td class="num">${peso(v.c)}</td><td>${esc(v.p||"")}</td></tr>`).join("")}</tbody></table>${E.length>200?`<p class="mut">Showing 200 of ${E.length} — type to narrow down.</p>`:""}`:`<p class="mut">${Object.keys(c).length?"No item matches.":"The price list fills up after the first MUR upload."}</p>`}
+document.addEventListener("input",e=>{if(e.target.id==="murQ")murList()});
+document.addEventListener("change",e=>{if(e.target.id!=="murFile"||!e.target.files[0]||!canUH())return;const f=e.target.files[0];toast("Reading "+f.name+"…");murImport(f)});
+function murCSV(R,kind){const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
+  if(kind===1)return[["CW No.","JO (from remarks)","Code","Description","U/M","Qty","Unit cost","Total cost","Date","Location","Remarks"],...R.notIn.map(L=>["CW-"+L.cw,L.jo.replace("|","-"),L.code,L.desc,L.um,L.qty,L.cost,L.amt,L.date?toDateInput(L.date):"",L.loc,L.rem])].map(r=>r.map(q).join(",")).join("\r\n");
+  return[["WS No.","Date","JO No.","Equipment","Part","Qty","Unit"],...R.sysUnp.map(x=>[x.ws,toDateInput(x.at),x.jo,x.equip,x.desc,x.qty,x.um])].map(r=>r.map(q).join(",")).join("\r\n")}
 function uhEntries(u){
   const E=u.jobs.map(j=>({t:uhDate(j),j}));const R=u.leg&&LEG.hist[u.leg.k];
   if(R){const G={};R.forEach(r=>{const[d,raw,jo,by,item,qty,ref,exp]=r,gk=d+"|"+jo+"|"+raw;let g=G[gk];
@@ -1484,7 +1560,7 @@ function vUH(){
    <p class="sm mut" style="margin:8px 0 0">${u.leg?`Includes ${u.nLeg} record${u.nLeg===1?"":"s"} from the Drive history file (shaded rows, marked <b>DRIVE</b>). `:""}Click ✎ on a system repair to record its odometer / hour meter reading, repair location or other expenses. Click a JO number to open the Job Order.</p></div>
    <div style="margin-top:12px">${uhPaper(u,false)}</div>`}
   const st=LEG.st==="ok"?(LEG.units.length?`Drive records: <b>${LEG.units.length}</b> units imported ${esc(fmtD(LEG.at))}${LEG.gen?` (file of ${esc(LEG.gen)})`:""}.`:"No Drive records imported yet — click <b>Import Drive records</b> and choose the PEMR_Unit_History_Import.json file."):LEG.st==="err"?"Drive records could not be loaded. Reload the page to try again.":"Loading Drive records…";
-  return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h1 class="h2" style="margin:0">Unit History — Corrective Maintenance record (F-MT-2.1)</h1><div class="row" style="gap:8px;align-items:center"><span class="sm mut">Manager only</span><button class="btn" data-act="uhImp">Import Drive records</button><input type="file" id="uhFile" accept=".json,application/json" style="display:none"></div></div>
+  return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h1 class="h2" style="margin:0">Unit History — Corrective Maintenance record (F-MT-2.1)</h1><div class="row" style="gap:8px;align-items:center"><span class="sm mut">Manager only</span><button class="btn" data-act="uhMur">Warehouse prices (MUR)</button><button class="btn" data-act="uhImp">Import Drive records</button><input type="file" id="uhFile" accept=".json,application/json" style="display:none"></div></div>
    <p class="sm mut" style="margin:6px 0 0">${st}</p>
    <input id="uhQ" value="${esc(UH.q)}" placeholder="Search unit name, unit ID / plate no., company, location, JO no. or part…" style="margin-top:10px;font-size:16px" autocomplete="off">
    <div class="uhChips">${[["","All units"],["BBC","Big Ben Construction"],["BBB","Big Ben Builders"],["DRIVE","Not in masterlist"]].map(([k,l])=>`<button data-uhco="${k}" class="${UH.co===k?"on":""}">${l}</button>`).join("")}<button data-uhrep="1" class="${UH.rep?"on":""}">With repair records only</button></div>
@@ -1520,8 +1596,9 @@ function uhPaper(u,forPrint){
       <td rowspan="${n}">${iv}${ik?`<div class="sub">${ik}</div>`:""}</td>
       <td rowspan="${n}">${loc}</td>
       <td rowspan="${n}">${man.map(esc).join("<br>")}${uhHrs(j)?`<div class="sub">Total ${hrsFmt(uhHrs(j))} h</div>`:""}</td>`;
-   const pc=p=>p?`<td>${esc(p.desc)}${fmtD(p.at)!==fmtD(uhDate(j))?`<div class="sub">installed ${esc(fmtD(p.at))}</div>`:""}</td><td class="c">${qn(p.qty)} ${esc(p.um)}</td><td>${esc(p.ref)}${p.rs?`<div class="sub">RS ${esc(p.rs)}</div>`:""}</td>`:`<td class="sub">No parts issued</td><td></td><td></td>`;
-   const ex=`<td rowspan="${n}" class="r">${X.tot?peso(X.tot):""}${X.lab&&X.oth?`<div class="sub">Labor ${peso(X.lab)}<br>Other ${peso(X.oth)}</div>`:X.oth?`<div class="sub">Other expenses</div>`:X.lab?`<div class="sub">Labor</div>`:""}</td>`;
+   const pc=p=>p?`<td>${esc(p.desc)}${fmtD(p.at)!==fmtD(uhDate(j))?`<div class="sub">installed ${esc(fmtD(p.at))}</div>`:""}${p.amt!=null?`<div class="sub">${peso(p.price)} / ${esc(p.um||"unit")} = ${peso(p.amt)}</div>`:""}</td><td class="c">${qn(p.qty)} ${esc(p.um)}</td><td>${esc(p.ref)}${p.rs?`<div class="sub">RS ${esc(p.rs)}</div>`:""}</td>`:`<td class="sub">No parts issued</td><td></td><td></td>`;
+   const brk=[[X.lab,"Labor"],[X.par,"Parts"],[X.oth,"Other"]].filter(x=>x[0]);
+   const ex=`<td rowspan="${n}" class="r">${X.tot?peso(X.tot):""}${brk.length>1?`<div class="sub">${brk.map(([v,l])=>`${l} ${peso(v)}`).join("<br>")}</div>`:brk.length?`<div class="sub">${brk[0][1]}</div>`:""}${X.unp?`<div class="sub">${X.unp} part${X.unp===1?"":"s"} not yet priced</div>`:""}</td>`;
    return `<tr>${first}${pc(P[0])}${ex}</tr>`+P.slice(1).map(p=>`<tr>${pc(p)}</tr>`).join("");
   }).join("");
   const MX=uhMaster(u),oth=[u.bus.join(", "),I.other].filter(Boolean).join(" · ");
@@ -1539,15 +1616,15 @@ function uhPaper(u,forPrint){
     <tr><th rowspan="2" style="width:8%">Date</th><th rowspan="2" style="width:8%">Job Order No.</th><th rowspan="2" style="width:16%">Details of Work Done</th><th rowspan="2" style="width:7%">Odometer / Hour Meter</th><th rowspan="2" style="width:9%">Interval of Repair</th><th rowspan="2" style="width:9%">Location of Repair</th><th rowspan="2" style="width:10%">Conducted/Repaired by</th><th colspan="3">Spare Parts/Items Replaced or Installed or Used</th><th rowspan="2" style="width:8%">Expenses Incurred</th></tr>
     <tr><th>Item</th><th style="width:7%">Quantity &amp; Unit</th><th style="width:8%">Reference No.</th></tr></thead>
     <tbody>${rows||`<tr><td colspan="11" class="sub" style="text-align:center;padding:10px">${loading?"Loading…":"No repair records yet for this unit."}</td></tr>`}</tbody></table></div>
-   <div class="sub" style="margin-top:6px">Printed ${esc(fmtDT(Date.now()))} · PEMR Corrective Maintenance System · System expenses = manpower cost (hours × rate) + other expenses recorded${legE.length?` · DRIVE rows = records from the Drive history file (expenses as recorded there): ${peso(legTot)}`:""}</div>
+   <div class="sub" style="margin-top:6px">Printed ${esc(fmtDT(Date.now()))} · PEMR Corrective Maintenance System · System expenses = manpower cost (hours × rate) + parts cost (warehouse MUR prices) + other expenses recorded${legE.length?` · DRIVE rows = records from the Drive history file (expenses as recorded there): ${peso(legTot)}`:""}</div>
   </div>`;
 }
 function uhCSV(u){
-  const q=v=>`"${String(v??"").replace(/"/g,'""')}"`,L=[["Unit","Unit ID","Source","Date","Job Order No.","Business unit","Status","Details of Work Done","Initial Diagnosis","Odometer / Hour Meter","Interval","Location of Repair","Repair type","Conducted/Repaired by","Manpower hours","Item","Quantity","Unit","Reference No.","Date installed","Labor cost","Other expenses","Expenses Incurred"]];
+  const q=v=>`"${String(v??"").replace(/"/g,'""')}"`,L=[["Unit","Unit ID","Source","Date","Job Order No.","Business unit","Status","Details of Work Done","Initial Diagnosis","Odometer / Hour Meter","Interval","Location of Repair","Repair type","Conducted/Repaired by","Manpower hours","Item","Quantity","Unit","Reference No.","Date installed","Unit price","Parts amount","Labor cost","Other expenses","Expenses Incurred"]];
   const E=uhEntries(u);
   E.forEach((e,i)=>{const[iv,ik]=uhIntervalE(u,E,i),ivt=(iv+(ik?"; "+ik:"")).replace(/<[^>]+>/g,"");
-    if(e.g){const g=e.g;(g.items.length?g.items:[null]).forEach(p=>L.push([u.name,u.id,"Drive history",g.d?fmtD(e.t):g.raw,g.jo,"","","","","",ivt,"","",g.by,"",p?.item,p?.qty,"",p?.ref,"","","",p?(p.n?p.n.toFixed(2):p.exp):""]));return}
-    const j=e.j,P=uhParts(j),X=uhExp(j);(P.length?P:[null]).forEach((p,k)=>L.push([u.name,u.id,"System",fmtD(uhDate(j)),j.joNo,j.bu,ST[j.status]?.t||j.status,j.detailsOfWork,j.initialDiagnosis,uhOdo(j),ivt,j.repairLocation,j.repairType,uhMan(j).join("; "),uhHrs(j)||"",p?.desc,p?.qty,p?.um,p?.ref,p?fmtD(p.at):"",k?"":X.lab.toFixed(2),k?"":X.oth.toFixed(2),k?"":X.tot.toFixed(2)]))});
+    if(e.g){const g=e.g;(g.items.length?g.items:[null]).forEach(p=>L.push([u.name,u.id,"Drive history",g.d?fmtD(e.t):g.raw,g.jo,"","","","","",ivt,"","",g.by,"",p?.item,p?.qty,"",p?.ref,"","","","","",p?(p.n?p.n.toFixed(2):p.exp):""]));return}
+    const j=e.j,P=uhParts(j),X=uhExp(j);(P.length?P:[null]).forEach((p,k)=>L.push([u.name,u.id,"System",fmtD(uhDate(j)),j.joNo,j.bu,ST[j.status]?.t||j.status,j.detailsOfWork,j.initialDiagnosis,uhOdo(j),ivt,j.repairLocation,j.repairType,uhMan(j).join("; "),uhHrs(j)||"",p?.desc,p?.qty,p?.um,p?.ref,p?fmtD(p.at):"",p&&p.price!=null?p.price:"",p&&p.amt!=null?p.amt.toFixed(2):"",k?"":X.lab.toFixed(2),k?"":X.oth.toFixed(2),k?"":X.tot.toFixed(2)]))});
   return L.map(r=>r.map(q).join(",")).join("\r\n");
 }
 function uhEditModal(j){
@@ -1573,6 +1650,9 @@ async function uhAct(a,arg){
   const u=UH.key&&uhUnits().find(x=>x.key===UH.key);
   if(a==="uhBack"){UH.key=null;return render()}
   if(a==="uhImp"){const f=$("#uhFile");if(f){f.value="";f.click()}return}
+  if(a==="uhMur")return murModal();
+  if(a==="uhMurUp"){const f=$("#murFile");if(f){f.value="";f.click()}return}
+  if(a==="uhMurCsv"||a==="uhMurCsv2"){if(!MUR.last)return;const b=new Blob(["\ufeff"+murCSV(MUR.last,a==="uhMurCsv"?1:2)],{type:"text/csv"});const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download=(a==="uhMurCsv"?"MUR_lines_not_in_system_":"Parts_without_price_")+MUR.last.label.replace(/[^\w]+/g,"_")+".csv";document.body.appendChild(l);l.click();l.remove();return toast("Downloaded.")}
   if(a==="uhEdit"){const j=S.jobs.find(x=>x.id===arg);return j&&uhEditModal(j)}
   if(a==="uhSave"){const j=S.jobs.find(x=>x.id===arg);if(!j)return;readTrace(j);addLog(j,"TRACE",null,"Unit history details updated");await Store.saveJob(j);closeModal();toast("Saved.");return render()}
   if(!u)return;
