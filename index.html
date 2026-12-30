@@ -1,4 +1,4 @@
-<index.html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -1207,7 +1207,7 @@ async function settingsAct(a,arg){
 document.addEventListener("change",e=>{if(e.target.id==="restore"&&e.target.files[0]){if(!me||me.role!=="MGR")return toast("Only the Maintenance Manager can restore backups.");const r=new FileReader();r.onload=async()=>{try{const d=JSON.parse(r.result);if(!d.users||!d.jobs)throw 0;await Store.replaceAll(d);toast("Backup restored.");render()}catch(x){toast("Not a valid backup file.")}};r.readAsText(e.target.files[0])}});
 
 /* ===================== VERSION CHECK ===================== */
-const APP_VER="2026.12.30-2";
+const APP_VER="2026.12.30-3";
 async function checkVersion(){
   if(location.protocol==="file:")return;
   try{const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"});const t=await r.text();const m=t.match(/const APP_VER="([^"]+)"/);
@@ -2059,7 +2059,8 @@ const canEQ=()=>!!me&&(me.role==="MGR"||me.role==="SPEC");
 let EQ={st:"",units:[],at:0,gen:""},EQ_LOCAL=null;const EQ_LS="pemr_eq_v1";
 let EQV={co:"BBC",q:"",sec:"",show:"act",sub:"list",per:"month",pd:"",sco:""};
 const EQSIG={BBC:{prep:"MERLYN A. DOCABO",prepPos:"Heavy Equipment and Rental Supervisor",noted:"JOSE JONEL CLIMACO",notedPos:"MAINTENANCE SUPERVISOR"},BBB:{prep:"RICHARD ISAAC TEODORO",prepPos:"BBB Equipment Associate",noted:"JOSE JONEL CLIMACO",notedPos:"MAINTENANCE HEAD"}};
-const EQCOL=co=>[["name","NAME OF EQUIPMENT"],["id","EQUIPMENT/ FACILITY ID"],["cond","CONDUCTION STICKER#"],["plate","PLATE NO."],["eng","ENGINE NUMBER"],["chs","CHASIS NO/ SERIAL NO."],["brand","BRAND"],["year","YEAR MODEL"],["cap","CAPACITY"],["color","BODY COLOR"],["sup","SUPPLIER"],["cost","ACQUISITION COST"],["acq","DATE OF ACQUISITION"],["insIss","INSURANCE — DATE ISSUED"],["insExp","INSURANCE — DATE EXPIRE"],["insName","INSURANCE NAME"],["rem","REMARKS"],["owner","NAME OF OWNER"],["status","REMARKS/ STATUS"],...(co==="BBC"?[["lto","LTO REGISTRATION (EXPIRATION DATE)"],["ltoRen","LTO RENEWAL STATUS"]]:[["contact","CONTACT NUMBER"]]),["loc","RESPONSIBLE PERSON/ LOCATION"]];
+const EQCOL=co=>[["name","NAME OF EQUIPMENT"],["id","EQUIPMENT/ FACILITY ID"],["cond","CONDUCTION STICKER#"],["plate","PLATE NO."],["eng","ENGINE NUMBER"],["chs","CHASIS NO/ SERIAL NO."],["brand","BRAND"],["year","YEAR MODEL"],["cap","CAPACITY"],["color","BODY COLOR"],["sup","SUPPLIER"],["cost","ACQUISITION COST"],["acq","DATE OF ACQUISITION"],["insIss","INSURANCE — DATE ISSUED"],["insExp","INSURANCE — DATE EXPIRE"],["insName","INSURANCE NAME"],["rem","REMARKS"],["owner","NAME OF OWNER"],["status","REMARKS/ STATUS"],...(co==="BBC"?[["lto","LTO REGISTRATION (EXPIRATION DATE)"],["ltoRen","LTO RENEWAL STATUS"]]:[["contact","CONTACT NUMBER"]]),["loc",co==="BBB"?"USER'S NAME":"RESPONSIBLE PERSON/ LOCATION"]];
+const eqLocL=co=>co==="BBB"?"User's name":co==="BBC"?"Location":"Location / User";
 const eqDT=u=>legDate(u.acqD)||0,eqDispT=u=>u.disp?(legDate(u.disp.d)||u.disp.at||0):0;
 async function eqLoad(force){
   if(EQ.st==="loading"||(EQ.st==="ok"&&!force))return;EQ.st="loading";
@@ -2107,13 +2108,13 @@ function vEQ(){
    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ${EQV.sub==="list"?"p":""}" data-act="eqSub" data-arg="list">List of equipment</button><button class="btn ${EQV.sub==="sum"?"p":""}" data-act="eqSub" data-arg="sum">Summaries — new &amp; disposed</button><button class="btn" data-act="eqAdd">+ Add new unit</button><button class="btn" data-act="eqSig">Signatories</button><button class="btn" data-act="eqImp">Import Drive masterlist</button><input type="file" id="eqFile" accept=".json,application/json" style="display:none"></div></div>
    <p class="sm mut" style="margin:6px 0 0">${st} Units added here appear in Unit History and Preventive Maintenance; disposed units leave the active list but stay in the summaries.</p>
    ${EQV.sub==="sum"?eqSumCtl():`<div class="uhChips">${["BBC","BBB"].map(c=>`<button data-eqco="${c}" class="${EQV.co===c?"on":""}">${c==="BBC"?"Big Ben Construction (BBC) list":"Big Ben Builders (BBB) list"}</button>`).join("")}<span style="width:10px"></span>${[["act","Active units"],["disp","Disposed units"],["all","All"]].map(([k,l])=>`<button data-eqsh="${k}" class="${EQV.show===k?"on":""}">${l}</button>`).join("")}</div>
-   <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><input id="eqQ" value="${esc(EQV.q)}" placeholder="Search name, ID, plate, engine/chassis no., location…" style="flex:1;min-width:240px;font-size:16px" autocomplete="off"><select id="eqSec" style="width:auto;max-width:320px"><option value="">All categories</option>${eqSecs(EQV.co).map(s=>`<option ${EQV.sec===s?"selected":""}>${esc(s)}</option>`).join("")}</select>
+   <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><input id="eqQ" value="${esc(EQV.q)}" placeholder="Search name, ID, plate, engine/chassis no., ${EQV.co==="BBB"?"user's name":"location"}…" style="flex:1;min-width:240px;font-size:16px" autocomplete="off"><select id="eqSec" style="width:auto;max-width:320px"><option value="">All categories</option>${eqSecs(EQV.co).map(s=>`<option ${EQV.sec===s?"selected":""}>${esc(s)}</option>`).join("")}</select>
    <button class="btn" data-act="eqCsv">Download CSV</button><button class="btn" data-act="eqJpg">Save as JPEG</button><button class="btn p" data-act="eqPrint">Print F-MT-1.1</button></div>`}
    </div><div id="eqOut" style="margin-top:12px">${EQV.sub==="sum"?eqSum(false):eqList()}</div>`;
 }
 function eqList(){const U=eqFilter();if(!EQ.units.length)return"";
   const G={};U.forEach(u=>(G[u.sec||"OTHERS"]=G[u.sec||"OTHERS"]||[]).push(u));
-  return `<div class="card"><div class="sm mut" style="margin-bottom:6px">${U.length} unit(s) in the ${EQV.co} list</div><div class="scroll"><table class="eqT"><thead><tr><th>No.</th><th>Name of equipment</th><th>Equipment ID</th><th>Plate no.</th><th>Brand / Year</th><th>Engine / Chassis no.</th><th>Acquired</th><th>Owner</th><th>Location</th><th>Status</th><th class="noPrint"></th></tr></thead><tbody>
+  return `<div class="card"><div class="sm mut" style="margin-bottom:6px">${U.length} unit(s) in the ${EQV.co} list</div><div class="scroll"><table class="eqT"><thead><tr><th>No.</th><th>Name of equipment</th><th>Equipment ID</th><th>Plate no.</th><th>Brand / Year</th><th>Engine / Chassis no.</th><th>Acquired</th><th>Owner</th><th>${eqLocL(EQV.co)}</th><th>Status</th><th class="noPrint"></th></tr></thead><tbody>
   ${Object.entries(G).map(([s,L])=>`<tr class="eqSec"><td colspan="11">${esc(s)} (${L.length})</td></tr>`+L.map((u,i)=>`<tr class="${u.disp?"eqD":""}"><td>${i+1}</td><td><b>${esc(u.name||"")}</b></td><td>${esc(u.id||"")}</td><td>${esc(u.plate||"")}</td><td>${esc([u.brand,u.year].filter(Boolean).join(" · "))}</td><td class="sm">${esc([u.eng,u.chs].filter(Boolean).join(" / "))}</td><td>${esc(u.acq||"")}${u.addedAt?`<div class="sm mut">added ${esc(fmtD(u.addedAt))}</div>`:""}</td><td class="sm">${esc(u.owner||"")}</td><td class="sm">${esc(u.loc||"")}</td>
    <td class="sm">${u.disp?`<span class="pmS pmO">${esc(u.disp.type)}</span><div>${esc(u.disp.d?fmtD(legDate(u.disp.d)):"")}</div>`:esc(u.status||"")}</td><td class="noPrint" style="white-space:nowrap"><button class="btn uhE" data-act="eqEdit" data-arg="${esc(u.uid)}" title="Edit">✎</button>${u.disp?`<button class="btn uhE" data-act="eqRestore" data-arg="${esc(u.uid)}" title="Restore to active list">↺</button>`:`<button class="btn uhE" data-act="eqDisp" data-arg="${esc(u.uid)}" title="Dispose / delete unit">🗑</button>`}</td></tr>`).join("")).join("")||`<tr><td colspan="11" class="sub" style="text-align:center">No unit matches.</td></tr>`}
   </tbody></table></div></div>`}
@@ -2144,14 +2145,14 @@ function eqSumData(){const{a,b,lab}=eqRange(),q=EQV.q.trim().toLowerCase().split
   return{lab,NEW,DIS}}
 const eqCost=v=>{const n=Number(String(v||"").replace(/[^0-9.]/g,""));return isFinite(n)?n:0};
 function eqSum(forPrint){const{lab,NEW,DIS}=eqSumData();
-  const t=(L,dis)=>`<table class="eqF eqSumT"><thead><tr><th>NO.</th><th>LIST</th><th>CATEGORY</th><th>NAME OF EQUIPMENT</th><th>EQUIPMENT ID</th><th>PLATE NO.</th><th>BRAND / YEAR</th><th>ACQUISITION COST</th><th>DATE OF ACQUISITION</th>${dis?"<th>DISPOSAL</th><th>DATE</th><th>REMARKS</th>":"<th>RECORDED</th><th>LOCATION</th>"}</tr></thead><tbody>
+  const t=(L,dis)=>`<table class="eqF eqSumT"><thead><tr><th>NO.</th><th>LIST</th><th>CATEGORY</th><th>NAME OF EQUIPMENT</th><th>EQUIPMENT ID</th><th>PLATE NO.</th><th>BRAND / YEAR</th><th>ACQUISITION COST</th><th>DATE OF ACQUISITION</th>${dis?"<th>DISPOSAL</th><th>DATE</th><th>REMARKS</th>":`<th>RECORDED</th><th>${EQV.sco==="BBB"?"USER'S NAME":EQV.sco==="BBC"?"LOCATION":"LOCATION / USER'S NAME"}</th>`}</tr></thead><tbody>
    ${L.map((u,i)=>`<tr><td class="c">${i+1}</td><td>${u.co}</td><td>${esc(u.sec||"")}</td><td>${esc(u.name||"")}</td><td>${esc(u.id||"")}</td><td>${esc(u.plate||"")}</td><td>${esc([u.brand,u.year].filter(Boolean).join(" "))}</td><td class="r">${esc(u.cost||"")}</td><td>${esc(u.acq||"")}</td>${dis?`<td>${esc(u.disp.type)}</td><td>${esc(u.disp.d?mdy(legDate(u.disp.d)):"date not recorded")}</td><td>${esc(u.disp.note||"")}${u.disp.by?` · by ${esc(u.disp.by)}`:""}</td>`:`<td>${u.addedAt?esc(fmtD(u.addedAt))+(u.addedBy?" · "+esc(u.addedBy):""):"Drive masterlist"}</td><td>${esc(u.loc||"")}</td>`}</tr>`).join("")||`<tr><td colspan="12" class="c">None for this period.</td></tr>`}</tbody></table>`;
   return `<div class="paper eqP"><div class="ph"><img src="${LOGO}" alt="Big Ben"><div class="tt">EQUIPMENT / FACILITIES SUMMARY<span class="cd">Newly acquired &amp; disposed units<br>Based on F-MT-1.1</span></div></div>
    <div style="margin:4px 0 8px;font-size:12px"><b>Period:</b> ${esc(lab)} · <b>List:</b> ${EQV.sco||"BBC & BBB"}${EQV.q?` · <b>Search:</b> ${esc(EQV.q)}`:""}</div>
    <div class="kpis" style="margin-bottom:8px">${[["Newly acquired units",NEW.length],["Acquisition cost (new)",peso(NEW.reduce((a,u)=>a+eqCost(u.cost),0))],["Disposed / deleted units",DIS.length],["Sold",DIS.filter(u=>u.disp.type==="SOLD").length]].map(([l,v])=>`<div class="kc"><div class="l">${l}</div><div class="v">${v}</div></div>`).join("")}</div>
    <h3 style="margin:10px 0 4px">A. Newly acquired units</h3>${t(NEW,false)}<h3 style="margin:14px 0 4px">B. Disposed / deleted units</h3>${t(DIS,true)}
    <div class="sub" style="margin-top:6px">Newly acquired = date of acquisition within the period (or date recorded in the system when the acquisition date is blank). Printed ${esc(fmtDT(Date.now()))}.</div></div>`}
-function eqCSV(L,extra){const q=v=>`"${String(v??"").replace(/"/g,'""')}"`,C=EQCOL("BBC").concat([["contact","CONTACT NUMBER"]]);
+function eqCSV(L,extra){const q=v=>`"${String(v??"").replace(/"/g,'""')}"`,C=EQCOL("BBC").filter(c=>c[0]!=="loc").concat([["contact","CONTACT NUMBER"],["loc","RESPONSIBLE PERSON/ LOCATION (BBC) · USER'S NAME (BBB)"]]);
   return [["LIST","CATEGORY",...C.map(c=>c[1]),"DISPOSED","DISPOSAL DATE","DISPOSAL REMARKS","RECORDED IN SYSTEM"],...L.map(u=>[u.co,u.sec,...C.map(([k])=>u[k]||""),u.disp?.type||"",u.disp?.d||"",u.disp?.note||"",u.addedAt?fmtD(u.addedAt):""])].map(r=>r.map(q).join(",")).join("\r\n")}
 function eqDl(name,txt){const b=new Blob(["\ufeff"+txt],{type:"text/csv"}),l=document.createElement("a");l.href=URL.createObjectURL(b);l.download=name;document.body.appendChild(l);l.click();l.remove();toast("CSV downloaded.")}
 function eqForm(u,co){const C=EQCOL(co),secs=eqSecs(co);
